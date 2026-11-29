@@ -223,7 +223,7 @@
 
       <h3>🧾 Entry</h3>
       <div class="tiles">
-        <button class="tile" data-go="bill"><span class="ti">🧾</span><span><div class="tt">New Bill</div><div class="ts2">Save bill &amp; generate code</div></span></button>
+        <button class="tile" data-go="bill"><span class="ti">🔖</span><span><div class="tt">Generate Referral Code</div><div class="ts2">Customer purchase · create code</div></span></button>
         <button class="tile" data-go="ref"><span class="ti">🤝</span><span><div class="tt">Referred Purchase</div><div class="ts2">Customer came with a code</div></span></button>
       </div>
       <h3>🎁 Gifts And Messages</h3>
@@ -247,7 +247,7 @@
 
     <!-- New Bill -->
     <section id="pg-bill" class="page hidden">
-      <div class="phead"><div><h2>🧾 New Bill</h2><div class="sub">Save the bill to generate a referral code for the customer.</div></div></div>
+      <div class="phead"><div><h2>🔖 Generate Referral Code</h2><div class="sub">Enter the customer purchase to create a referral code. Bill No is optional.</div></div></div>
       <div class="grid2">
         <div class="card">
           <div class="sec-t">Customer</div>
@@ -286,7 +286,7 @@
           <div class="sec"><div class="sec-t">Purchase</div>
             <div class="f"><label>Sales Employee *</label><select id="r-emp"></select></div>
             <div class="row2">
-              <div class="f"><label>Bill No *</label><input id="r-billno"></div>
+              <div class="f"><label>Bill No</label><input id="r-billno" placeholder="Optional"></div>
               <div class="f"><label>Bill Date *</label><input id="r-billdate" type="date"></div>
             </div>
             <div id="r-billwarn"></div>
@@ -777,8 +777,8 @@ const refLookup = debounce(async () => {
       const parts = []; if (d.lastPurchase) parts.push('Last Purchase: ' + d.lastPurchase);
       const ly = (d.ext.loyalty || [])[0]; if (ly) parts.push('Loyalty Card: ' + ly.cardType + ' ' + ly.cardNo);
       $('r-mstat').innerHTML = `<div class="warn r">⛔ <b>Existing Customer – Not Eligible For Referral</b><br>${esc(parts.join(' · '))}<br>
-        Referral is only for new customers. The code stays active for a new customer. Enter this purchase in New Bill.
-        <div class="actions" style="margin-top:8px"><button class="btn sm pri" id="r-tobill">Go To New Bill</button></div></div>`;
+        Referral is only for new customers. The code stays active for a new customer. Enter this purchase in Generate Referral Code.
+        <div class="actions" style="margin-top:8px"><button class="btn sm pri" id="r-tobill">Go To Generate Referral Code</button></div></div>`;
       $('r-tobill').onclick = () => { const m = normMobile($('r-mobile').value); showPage('bill'); $('b-mobile').value = m; $('b-mobile').dispatchEvent(new Event('input')); };
     } else $('r-mstat').innerHTML = '<div class="warn g">✅ New Customer – Eligible For Referral</div>';
     updatePreview();
@@ -822,9 +822,8 @@ async function saveRef(confirmExisting) {
   if (m === S.codeInfo.ownerMobile) return toast('Enter a different (new) mobile number.', 'err');
   if (!p.name.trim()) return toast('Enter customer name.', 'err');
   if (!p.employee) return toast('Select sales employee.', 'err');
-  if (!p.billNo.trim()) return toast('Enter bill number.', 'err');
   if (!(refTotal() > 0)) return toast('Enter purchase amount for at least one item.', 'err');
-  if (S.refLookup && S.refLookup.existing && normMobile(S.refLookup.mobile) === m) return toast('Existing customer: not eligible for referral. Enter this purchase in New Bill.', 'err');
+  if (S.refLookup && S.refLookup.existing && normMobile(S.refLookup.mobile) === m) return toast('Existing customer: not eligible for referral. Enter this purchase in Generate Referral Code.', 'err');
   try {
     const d = await api('saveReferredPurchase', p);
     if (d.needConfirm) { if (confirm('Existing customer, continue?')) return saveRef(true); return; }
