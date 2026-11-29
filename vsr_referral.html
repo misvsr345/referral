@@ -173,6 +173,9 @@
   /* When the store logo is shown, hide the duplicate "VSR GOLD" text */
   .logo-on .login .t1, .logo-on .brand b{display:none}
   .logo-on .brand small{font-size:14px;font-weight:600;opacity:1}
+  .ltabs{display:flex;gap:6px;background:var(--gold-l);border:1px solid var(--gold-b);border-radius:10px;padding:4px;margin-bottom:14px}
+  .ltab{flex:1;border:none;background:transparent;padding:7px 10px;border-radius:8px;font-weight:600;font-size:13px;color:var(--gold-d);cursor:pointer}
+  .ltab.on{background:#fff;color:var(--maroon);box-shadow:0 1px 4px rgba(122,92,18,.18)}
   .pw{position:relative}
   .pw input{padding-right:70px}
   .pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:var(--gold-l);color:var(--gold-d);font-size:12px;font-weight:600;padding:4px 9px;border-radius:6px;cursor:pointer}
@@ -197,12 +200,14 @@
   <div class="card">
     <div class="logo">VSR</div>
     <div class="t1">VSR GOLD</div>
-    <div class="sub">Referral System · Admin Login</div>
-    <div class="f"><label>Email Address</label><input id="lg-email" type="email" autocomplete="username"></div>
+    <div class="sub">Referral System · Login</div>
+    <input type="hidden" id="lg-mode" value="employee">
+    <div class="ltabs"><button type="button" class="ltab" id="tab-emp" data-mode="employee">👤 Employee</button><button type="button" class="ltab" id="tab-adm" data-mode="admin">🔐 Admin</button></div>
+    <div class="f"><label id="lg-idlabel">Email Address</label><input id="lg-email" type="email" autocomplete="username"></div>
     <div class="f"><label>Password</label><div class="pw"><input id="lg-pass" type="password" autocomplete="current-password"><button type="button" class="eye" id="lg-eye">👁 Show</button></div></div>
     <div id="lg-err" class="warn r hidden"></div>
-    <div class="actions" style="justify-content:center"><button class="btn pri" id="lg-btn">Login</button></div>
-    <div class="note" style="margin-top:14px;text-align:center">Admin access only.</div>
+    <div class="actions" style="justify-content:center"><button class="btn pri" id="lg-btn">🔓 Login</button></div>
+    <div class="note" style="margin-top:14px;text-align:center"><a href="https://misvsr345.github.io/leave/" target="_blank" rel="noopener" id="lg-forgot">Forgot password?</a></div>
   </div>
 </div>
 
@@ -219,6 +224,14 @@
     <section id="pg-home" class="page">
       <div class="hero"><div><div class="hi" id="hello">Welcome</div><div class="dt" id="today"></div></div>
         <div class="note">Every bill gets a code · One referral = one gift</div></div>
+      <div id="home-emp" class="hidden">
+        <h3>🧾 Field Entry</h3>
+        <div class="tiles">
+          <button class="tile" data-go="bill"><span class="ti">🔖</span><span><div class="tt">Generate Referral Code</div><div class="ts2">Enter customer details · create code</div></span></button>
+          <button class="tile" data-go="mycodes"><span class="ti">📋</span><span><div class="tt">My Codes</div><div class="ts2">Codes you created</div></span></button>
+        </div>
+      </div>
+      <div id="home-admin">
       <div class="stats" id="stats"></div>
 
       <h3>🧾 Entry</h3>
@@ -243,11 +256,19 @@
           <button class="tile" data-go="audit"><span class="ti">🗂️</span><span><div class="tt">Audit Log</div><div class="ts2">Who did what</div></span></button>
         </div>
       </div>
+      </div>
+    </section>
+
+    <!-- My Codes (employee) -->
+    <section id="pg-mycodes" class="page hidden">
+      <div class="phead"><div><h2>📋 My Codes</h2><div class="sub">Referral codes you created. Messages are sent from the store.</div></div>
+        <div class="inline" style="min-width:min(100%,360px)"><input class="inp" id="mc-q" placeholder="Search name, mobile or code"></div></div>
+      <div id="mc-list"></div>
     </section>
 
     <!-- New Bill -->
     <section id="pg-bill" class="page hidden">
-      <div class="phead"><div><h2>🔖 Generate Referral Code</h2><div class="sub">Enter the customer purchase to create a referral code. Bill No is optional.</div></div></div>
+      <div class="phead"><div><h2>🔖 Generate Referral Code</h2><div class="sub">Enter customer details to create a referral code. Bill No is optional.</div></div></div>
       <div class="grid2">
         <div class="card">
           <div class="sec-t">Customer</div>
@@ -256,14 +277,15 @@
           <div class="f"><label>Customer Name *</label><input id="b-name"></div>
           <div class="f"><label>Address</label><input id="b-address"></div>
           <div class="sec"><div class="sec-t">Bill</div>
-            <div class="f"><label>Sales Employee *</label><select id="b-emp"></select></div>
+            <div class="f" id="b-empwrap"><label>Sales Employee *</label><select id="b-emp"></select></div>
             <div class="row2">
               <div class="f"><label>Bill No</label><input id="b-billno" placeholder="Optional"></div>
               <div class="f"><label>Bill Date *</label><input id="b-billdate" type="date"></div>
             </div>
             <div id="b-billwarn"></div>
+            <div id="b-done"></div>
           </div>
-          <div class="actbar"><button class="btn pri" id="b-save">Save Bill &amp; Generate Code</button></div>
+          <div class="actbar"><button class="btn pri" id="b-save">Save &amp; Generate Code</button></div>
         </div>
         <div class="card" id="b-cust"><div class="empty"><span class="e-ic">👤</span>Enter a mobile number to see customer details.</div></div>
       </div>
@@ -461,13 +483,13 @@ function copyText(t) {
 }
 
 /* ======================= Navigation ======================= */
-const PAGES = ['home', 'bill', 'ref', 'msg', 'pending', 'requests', 'gifts', 'reports', 'settings', 'audit'];
+const PAGES = ['home', 'bill', 'ref', 'msg', 'pending', 'requests', 'gifts', 'reports', 'settings', 'audit', 'mycodes'];
 function showPage(p, push) {
   if (push !== false && S.stack[S.stack.length - 1] !== p) S.stack.push(p);
   PAGES.forEach(x => $('pg-' + x).classList.toggle('hidden', x !== p));
   $('fab').classList.toggle('hidden', p === 'home');
   window.scrollTo(0, 0);
-  const init = { home: renderHome, bill: initBill, ref: initRef, pending: loadPending, requests: loadRequests, gifts: loadGifts, reports: initReports, settings: loadSettings, audit: () => { } }[p];
+  const init = { home: renderHome, mycodes: loadMyCodes, bill: initBill, ref: initRef, pending: loadPending, requests: loadRequests, gifts: loadGifts, reports: initReports, settings: loadSettings, audit: () => { } }[p];
   if (init) init();
 }
 function current() { return S.stack[S.stack.length - 1]; }
@@ -495,12 +517,28 @@ function forceLogin(msg) {
 async function doLogin() {
   $('lg-err').classList.add('hidden');
   try {
-    const d = await api('login', { email: $('lg-email').value.trim(), password: $('lg-pass').value });
-    S.token = d.token; ls('token', d.token); $('lg-pass').value = '';
+    const mode = $('lg-mode').value;
+    const d = await api('login', { mode, email: $('lg-email').value.trim(), empId: $('lg-email').value.trim(), password: $('lg-pass').value });
+    /* A different person on this browser: remove the previous person's saved data */
+    if (ls('owner') !== d.user.email) { clearAllCache(); ls('boot', null); ls('owner', d.user.email); }
+    S.token = d.token; ls('token', d.token); $('lg-pass').value = ''; ls('mode', mode);
     await startApp(true);
   } catch (e) { $('lg-err').textContent = e.message; $('lg-err').classList.remove('hidden'); }
 }
 $('lg-btn').addEventListener('click', doLogin);
+function setLoginMode(m) {
+  $('lg-mode').value = m;
+  const emp = m === 'employee';
+  $('lg-idlabel').textContent = emp ? 'Employee ID' : 'Email Address';
+  $('lg-email').type = emp ? 'text' : 'email';
+  $('lg-btn').textContent = emp ? '🔓 Login' : '🔐 Admin Login';
+  $('tab-emp').classList.toggle('on', emp); $('tab-adm').classList.toggle('on', !emp);
+  $('lg-err').classList.add('hidden');
+}
+document.querySelectorAll('.ltab').forEach(b => b.addEventListener('click', () => { if ($('lg-mode').value !== b.dataset.mode) { setLoginMode(b.dataset.mode); $('lg-email').value = ''; $('lg-pass').value = ''; } $('lg-email').focus(); }));
+function clearAllCache() {
+  try { const del = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('vsrref_c_') === 0) del.push(k); } del.forEach(k => localStorage.removeItem(k)); } catch (e) { }
+}
 $('lg-eye').addEventListener('click', () => {
   const p = $('lg-pass'), show = p.type === 'password';
   p.type = show ? 'text' : 'password'; $('lg-eye').textContent = show ? '🙈 Hide' : '👁 Show'; p.focus();
@@ -538,6 +576,11 @@ function applyBoot(d) {
   $('who').innerHTML = esc(S.user.name) + '<span>' + esc(S.user.role || 'Admin') + '</span>';
   $('t-req').classList.toggle('hidden', !S.user.isManager);
   $('mis-tools').classList.toggle('hidden', !S.user.isMIS);
+  const emp = !!S.user.isEmployee;
+  document.body.classList.toggle('is-emp', emp);
+  $('home-emp').classList.toggle('hidden', !emp);
+  $('home-admin').classList.toggle('hidden', emp);
+  $('b-empwrap').classList.toggle('hidden', emp);
   if (S.stack.length && current() === 'home') renderHome();
 }
 
@@ -649,6 +692,11 @@ function renderCustomer(boxId, d) {
     loadPhotoInto(holder, b.dataset.photo); b.disabled = true;
   }));
 }
+function renderRestricted(boxId, d) {
+  $(boxId).innerHTML = `<div class="cust-top"><div style="flex:1"><div class="cname">${esc(d.name || 'New Customer')}</div>
+    <div class="chips">${d.existing ? '<span class="tag a">Existing Customer</span>' : '<span class="tag g">New Customer</span>'}</div>
+    <div class="kv"><div>Mobile</div><div>${esc(d.mobile)}</div><div>Address</div><div>${esc(d.address || '–')}</div></div></div></div>`;
+}
 function statusTag(s) {
   const cls = { Active: 'g', Eligible: 'g', Issued: 'g', Sent: 'g', Approved: 'g', Used: 'n', Ended: 'r', 'Not Eligible': 'r', Rejected: 'r', 'Pending Approval': 'a', Pending: 'a', Skipped: 'a' }[s] || 'n';
   return `<span class="tag ${cls}">${esc(s)}</span>`;
@@ -679,6 +727,8 @@ function fillEmployees(sel) {
 
 /* ======================= New Bill ======================= */
 function initBill() {
+  $('b-done').innerHTML = '';
+  if (S.user && S.user.isEmployee) $('b-emp').innerHTML = '<option>' + esc(S.user.name) + '</option>';
   fillEmployees('b-emp');
   if (!$('b-billdate').value) $('b-billdate').value = todayIso();
   $('b-billdate').max = todayIso();
@@ -693,7 +743,7 @@ const billLookup = debounce(async () => {
     S.billLookup = d;
     autofill('b', d, refresh);
     $('b-mstat').innerHTML = d.existing ? '<div class="warn a">⚠ Existing Customer' + (d.lastPurchase ? ' · Last Purchase: ' + esc(d.lastPurchase) : '') + '</div>' : '<div class="warn g">New Customer</div>';
-    renderCustomer('b-cust', d);
+    if (d.restricted) renderRestricted('b-cust', d); else renderCustomer('b-cust', d);
   };
   try { show(await capi('lk_' + m, 'lookupCustomer', { mobile: m }, d => show(d, true)), false); }
   catch (e) { $('b-cust').innerHTML = `<div class="warn r">${esc(e.message)}</div>`; }
@@ -720,12 +770,18 @@ $('b-save').addEventListener('click', async () => {
     billNo: $('b-billno').value, billDate: $('b-billdate').value };
   if (!normMobile(p.mobile)) return toast('Enter a valid 10-digit mobile number.', 'err');
   if (!p.name.trim()) return toast('Enter customer name.', 'err');
+  if (S.user.isEmployee) p.employee = S.user.name;
   if (!p.employee) return toast('Select sales employee.', 'err');
   try {
     const d = await api('saveOriginalBill', p);
     ['b-mobile', 'b-name', 'b-address', 'b-billno'].forEach(i => $(i).value = '');
     $('b-mstat').innerHTML = ''; $('b-billwarn').innerHTML = '';
     $('b-cust').innerHTML = '<div class="empty"><span class="e-ic">👤</span>Enter a mobile number to see customer details.</div>';
+    if (d.queued) {
+      $('b-done').innerHTML = `<div class="warn g">✅ Referral Code <b style="font-size:16px;letter-spacing:1px">${esc(d.code)}</b> created for ${esc(p.name)} · Valid Till ${esc(d.validTill)}<br>The message will be sent to the customer from the store.</div>`;
+      toast('Code created: ' + d.code, 'ok');
+      return;
+    }
     startWizard(d.messages, `<div class="warn g">✅ Bill${d.billNo ? ' ' + esc(d.billNo) : ''} saved. Referral Code <b>${esc(d.code)}</b> · Valid Till ${esc(d.validTill)}</div>`);
     refreshHome();
   } catch (e) { toast(e.message, 'err'); }
@@ -924,6 +980,23 @@ async function markSent(m, channel) {
   catch (e) { toast(e.message, 'err'); }
 }
 
+/* ======================= My Codes (employee) ======================= */
+async function loadMyCodes() {
+  if (!cget('mycodes')) $('mc-list').innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    S.myCodes = await capi('mycodes', 'getMyCodes', {}, d => { S.myCodes = d; renderMyCodes(); });
+    renderMyCodes();
+  } catch (e) { $('mc-list').innerHTML = `<div class="warn r">${esc(e.message)}</div>`; }
+}
+function renderMyCodes() {
+  const q = $('mc-q').value.trim().toLowerCase();
+  const rows = (S.myCodes || []).filter(r => !q || [r.code, r.name, r.mobile].join(' ').toLowerCase().indexOf(q) >= 0);
+  $('mc-list').innerHTML = (S.myCodes || []).length ? `<div class="note" style="margin-bottom:6px">${rows.length} code(s)</div>` +
+    tableHtml(['Code', 'Customer', 'Mobile', 'Date', 'Valid Till', 'Status'], rows.map(r => [`<b>${esc(r.code)}</b>`, esc(r.name), esc(r.mobile), esc(r.date), esc(r.validTill), statusTag(r.status)]))
+    : '<div class="warn a">No codes yet.</div>';
+}
+$('mc-q').addEventListener('input', renderMyCodes);
+
 /* ======================= Pending messages ======================= */
 async function loadPending() {
   if (!cget('pm')) $('pm-list').innerHTML = '<div class="empty">Loading…</div>';
@@ -931,7 +1004,7 @@ async function loadPending() {
     const list = await capi('pm', 'getPendingMessages', {}, () => { if (current() === 'pending') loadPending(); });
     S.pending = list.slice().reverse();
     if (!S.pending.length) { $('pm-list').innerHTML = '<div class="warn g">No pending messages. ✅</div>'; return; }
-    $('pm-list').innerHTML = tableHtml(['Created', 'Type', 'Customer', 'Mobile', 'Status', ''], S.pending.map((m, i) => [esc(m.createdAt), esc(m.type), esc(m.name), esc(m.mobile),
+    $('pm-list').innerHTML = tableHtml(['Created', 'By', 'Type', 'Customer', 'Mobile', 'Status', ''], S.pending.map((m, i) => [esc(m.createdAt), esc(m.createdBy || ''), esc(m.type), esc(m.name), esc(m.mobile),
       statusTag(m.status) + (m.skipReason ? '<div class="note">' + esc(m.skipReason) + '</div>' : ''), `<button class="btn sm pri" data-send="${i}">Send</button>`]));
     $('pm-list').querySelectorAll('[data-send]').forEach(b => b.onclick = () => startWizard([S.pending[+b.dataset.send]], ''));
   } catch (e) { $('pm-list').innerHTML = `<div class="warn r">${esc(e.message)}</div>`; }
@@ -1074,6 +1147,7 @@ $('au-load').onclick = async () => {
 (function init() {
   if (API_URL.indexOf('http') !== 0) { $('pg-login').classList.remove('hidden'); $('lg-err').textContent = 'Backend URL is not set in this file (API_URL).'; $('lg-err').classList.remove('hidden'); return; }
   loadLogo();
+  setLoginMode(ls('mode') || 'employee');
   S.token = ls('token') || '';
   if (S.token) startApp(true); else $('pg-login').classList.remove('hidden');
 })();
