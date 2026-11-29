@@ -141,6 +141,7 @@
   .codecard .cc{font-size:17px;font-weight:700;letter-spacing:1px;color:var(--maroon)}
 
   /* Message wizard */
+  .msgbox .hl{background:#ffe9a8;color:var(--maroon);padding:1px 6px;border-radius:5px;font-size:15px;letter-spacing:1px}
   .msgbox{white-space:pre-wrap;background:#fffdf6;border:1px dashed var(--gold-b);border-radius:12px;padding:14px;font-size:13px;max-height:340px;overflow:auto}
   .qr{display:inline-block;background:#fff;padding:10px;border:1px solid var(--gold-b);border-radius:12px}
   .qr svg,.qr img{display:block;width:230px;height:230px}
@@ -902,12 +903,15 @@ function startWizard(messages, resultHtml) {
   showPage('msg'); renderStep();
 }
 function waLink(m) { return 'https://wa.me/91' + m.mobile + '?text=' + encodeURIComponent(m.text); }
-function smsLink(m) { return 'sms:+91' + m.mobile + (isIOS ? '&' : '?') + 'body=' + encodeURIComponent(m.text); }
+/* WhatsApp shows *text* as bold. SMS cannot show bold, so the * marks are removed for SMS. */
+function smsText(t) { return String(t || '').replace(/\*([^*\n]+)\*/g, '$1'); }
+function smsLink(m) { return 'sms:+91' + m.mobile + (isIOS ? '&' : '?') + 'body=' + encodeURIComponent(smsText(m.text)); }
+function previewHtml(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<b class="hl">$1</b>'); }
 function qrSvg(m) {
   if (typeof qrcode === 'undefined') return '<div class="note">QR not available. Use Copy Number / Copy Message.</div>';
   try {
     if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
-    const q = qrcode(0, 'L'); q.addData('SMSTO:+91' + m.mobile + ':' + m.text, 'Byte'); q.make();
+    const q = qrcode(0, 'L'); q.addData('SMSTO:+91' + m.mobile + ':' + smsText(m.text), 'Byte'); q.make();
     return '<div class="qr">' + q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }) + '</div>';
   } catch (e) { return '<div class="note">QR could not be created. Use Copy Number / Copy Message.</div>'; }
 }
@@ -926,7 +930,7 @@ function renderStep() {
   card.innerHTML = `<div class="steps">Step ${S.qi + 1} Of ${S.queue.length}</div>
     <h3 style="margin-top:0">${esc(titles[m.type] || m.type)}</h3>
     <div class="note" style="margin-bottom:8px">Mobile: <b>${esc(m.mobile)}</b>${m.notOnWhatsapp ? ' · <span class="tag n">Not On WhatsApp – Use SMS</span>' : ''}</div>
-    <div class="msgbox">${esc(m.text)}</div>
+    <div class="msgbox">${previewHtml(m.text)}</div>
     <div class="actions">${m.notOnWhatsapp ? sms + wa : wa + sms}<button class="btn sm" id="m-copy">Copy Message</button><button class="btn sm red" id="m-skip">Skip</button></div>
     <div id="m-area"></div>`;
   $('m-copy').onclick = () => copyText(m.text);
@@ -959,7 +963,7 @@ function renderStep() {
         <div class="warn a" style="margin-top:12px"><b>SMS Sent?</b>
           <div class="actions"><button class="btn sm green" id="m-q-yes">Yes, Sent (QR)</button><button class="btn sm green" id="m-g-yes">Yes, Sent (Google Messages)</button><button class="btn sm" id="m-s-no">No</button></div></div></div>`;
       $('m-cn').onclick = () => copyText('+91' + m.mobile);
-      $('m-cm').onclick = () => copyText(m.text);
+      $('m-cm').onclick = () => copyText(smsText(m.text));
       $('m-q-yes').onclick = () => markSent(m, 'SMS-QR');
       $('m-g-yes').onclick = () => markSent(m, 'Google Messages');
       $('m-s-no').onclick = () => { $('m-area').innerHTML = ''; };
