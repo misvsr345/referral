@@ -142,6 +142,8 @@
   .codecard{border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:13px;line-height:1.6}
   .codecard .cc{font-size:17px;font-weight:700;letter-spacing:1px;color:var(--maroon)}
   .codecard table.ct{width:100%;border-collapse:collapse}
+  .appr{display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600;color:#1f5130;cursor:pointer}
+  .appr input{width:18px;height:18px;accent-color:#2e7d32}
   .codecard table.ct td{padding:5px 6px;border-bottom:1px solid rgba(0,0,0,.06);vertical-align:middle}
   .codecard table.ct tr:last-child td{border-bottom:none}
   .codecard table.ct td:first-child{color:var(--muted);width:42%;white-space:nowrap}
@@ -276,7 +278,6 @@
           </div>
           <div id="b-cardnote"></div>
           <div class="sec"><div class="sec-t">Bill</div>
-            <div class="f" id="b-empwrap"><label>Sales Employee *</label><select id="b-emp"></select></div>
             <div class="row2">
               <div class="f"><label>Bill No</label><input id="b-billno" placeholder="Optional, e.g. R1257"></div>
               <div class="f"><label>Bill Date *</label><input id="b-billdate" type="date"></div>
@@ -304,13 +305,13 @@
             <div class="f"><label>Customer Name *</label><input id="r-name"></div>
             <div class="f"><label>Address</label><input id="r-address"></div>
             <div class="row2">
-              <div class="f"><label>Loyalty Card Type *</label><select id="r-ctype"><option value="">Select Card Type</option></select></div>
-              <div class="f"><label>Loyalty Card No *</label><input id="r-cno" placeholder="4 digits" maxlength="4" inputmode="numeric"></div>
+              <div class="f"><label>Loyalty Card Type</label><select id="r-ctype"><option value="">Select Card Type</option></select></div>
+              <div class="f"><label>Loyalty Card No</label><input id="r-cno" placeholder="4 digits" maxlength="4" inputmode="numeric"></div>
             </div>
+            <div class="note" style="margin:-4px 0 8px">Optional. Fill only if this customer has a loyalty card: then their own referral code is created now.</div>
             <div id="r-cardnote"></div>
           </div>
           <div class="sec"><div class="sec-t">Purchase</div>
-            <div class="f"><label>Sales Employee *</label><select id="r-emp"></select></div>
             <div class="row2">
               <div class="f"><label>Bill No</label><input id="r-billno" placeholder="Optional, e.g. R1257"></div>
               <div class="f"><label>Bill Date *</label><input id="r-billdate" type="date"></div>
@@ -584,7 +585,7 @@ async function startApp(showPopups) {
   } catch (e) { if (e.code !== 'AUTH') { toast(e.message, 'err'); if (!cached) forceLogin(e.message); } }
 }
 function applyBoot(d) {
-  S.user = d.user; S.settings = d.settings || {}; S.employees = d.employees || []; S.dash = d.dashboard || {};
+  S.user = d.user; S.settings = d.settings || {}; S.dash = d.dashboard || {};
   S.pmCount = d.pendingMessagesCount || 0;
   $('who').innerHTML = esc(S.user.name) + '<span>' + esc(S.user.role || 'Admin') + '</span>';
   $('mis-tools').classList.toggle('hidden', !S.user.isMIS);
@@ -709,19 +710,13 @@ function autofill(pfx, d, refresh) {
   set(pfx + '-cno', card.blocked ? '' : card.cardNo);
   S.cardBlock[pfx] = card.blocked ? card.rawType : '';
   cardNote(pfx, card.blocked ? 'blocked' : (card.cardType && card.cardNo ? 'found' : (card.rawType || card.cardNo ? 'partial' : 'missing')));
-  const e = d.ext || {};
-  const recs = [].concat(e.dsr || [], e.dsrArchive || []).filter(x => x.employee)
-    .sort((a, b) => (dmyDay(b.billDate) || isoDay(b.billDate) || 0) - (dmyDay(a.billDate) || isoDay(a.billDate) || 0));
-  let emp = recs.length ? recs[0].employee : ((e.loyalty || [])[0] || {}).employee || '';
-  const match = S.employees.find(n => n.toLowerCase() === String(emp).trim().toLowerCase());
-  set(pfx + '-emp', match || '');
 }
 function clearAuto(pfx) {
-  [pfx + '-name', pfx + '-address', pfx + '-emp', pfx + '-ctype', pfx + '-cno'].forEach(id => { const el = $(id); if (el.dataset.auto) { el.value = ''; delete el.dataset.auto; } });
+  [pfx + '-name', pfx + '-address', pfx + '-ctype', pfx + '-cno'].forEach(id => { const el = $(id); if (el.dataset.auto) { el.value = ''; delete el.dataset.auto; } });
   S.cardBlock[pfx] = '';
   cardNote(pfx, '');
 }
-['b', 'r'].forEach(p => [p + '-name', p + '-address', p + '-emp', p + '-ctype', p + '-cno'].forEach(id => ['input', 'change'].forEach(ev => $(id).addEventListener(ev, () => { delete $(id).dataset.auto; }))));
+['b', 'r'].forEach(p => [p + '-name', p + '-address', p + '-ctype', p + '-cno'].forEach(id => ['input', 'change'].forEach(ev => $(id).addEventListener(ev, () => { delete $(id).dataset.auto; }))));
 
 /* Infinity Circle code: card type Prefix + 4-digit Loyalty Card No + random letters = 10 characters.
    Card types and prefixes come from Settings (saved in VSR Connect). */
@@ -743,10 +738,9 @@ function cardNote(pfx, state) {
   const t = $(pfx + '-ctype').value, n = $(pfx + '-cno').value.trim(), px = cardPrefix(t);
   let h = '';
   if (st === 'blocked') h += `<div class="warn r">⛔ <b>${esc(S.cardBlock[pfx] || 'This')} card is not eligible for Infinity Circle referral.</b> Referral code cannot be given.</div>`;
-  else if (st === 'missing') h += '<div class="warn a">⚠ Card not found in Loyalty list. Enter Card Type and Card No.</div>';
+  else if (st === 'missing' && pfx === 'b') h += '<div class="warn a">⚠ Card not found in Loyalty list. Enter Card Type and Card No.</div>';
   else if (st === 'partial') h += '<div class="warn a">⚠ Loyalty card details are incomplete. Check Card Type and Card No.</div>';
   if (n && !/^\d{4}$/.test(n)) h += '<div class="warn r">Loyalty Card No must be exactly 4 digits.</div>';
-  else if (px && n) h += `<div class="note" style="margin-bottom:10px">Code will be: <b>${esc(px + n)}</b> + ${CODE_LENGTH - px.length - n.length} unique letters (${CODE_LENGTH} characters)</div>`;
   if (S.cardOwner[pfx]) h += S.cardOwner[pfx];
   box.innerHTML = h;
 }
@@ -767,6 +761,7 @@ function cardNote(pfx, state) {
 }, 450)));
 function cardCheck(pfx, p) {
   p.cardType = $(pfx + '-ctype').value; p.cardNo = $(pfx + '-cno').value.trim();
+  if (pfx === 'r' && !p.cardType && !p.cardNo) return true;   /* Redeem: loyalty card is optional */
   if (S.cardBlock[pfx]) { toast(S.cardBlock[pfx] + ' card is not eligible for Infinity Circle referral.', 'err'); return false; }
   if (!cardPrefix(p.cardType)) { toast('Select loyalty card type.', 'err'); return false; }
   if (!p.cardNo) { toast('Enter loyalty card number.', 'err'); return false; }
@@ -774,11 +769,6 @@ function cardCheck(pfx, p) {
   return true;
 }
 
-function fillEmployees(sel) {
-  const v = $(sel).value;
-  $(sel).innerHTML = '<option value="">Select Employee</option>' + S.employees.slice().sort((a, b) => a.localeCompare(b)).map(n => `<option>${esc(n)}</option>`).join('');
-  if (v) $(sel).value = v;
-}
 
 /* ======================= Customer list (kept in this browser) ======================= */
 /* Every known customer: [mobile, name, address, card type, card no, existing 1/0, last purchase, employee].
@@ -796,7 +786,7 @@ async function loadCustomerIndex(force) {
 function cidxPut(m, name, address, cardType, cardNo) {
   if (!S.cidx) S.cidx = {};
   const old = S.cidx[m] || [m, '', '', '', '', 0, '', ''];
-  S.cidx[m] = [m, name || old[1], address || old[2], cardType || old[3], cardNo || old[4], 1, old[6], old[7]];
+  S.cidx[m] = [m, name || old[1], address || old[2], cardType || old[3], cardNo || old[4], 1, old[6], old[7], old[8] || '', 0];
   ls('cidx', { t: S.cidxAt, rows: Object.values(S.cidx) });
 }
 function cardInfo(raw, no) {
@@ -806,7 +796,7 @@ function cardInfo(raw, no) {
 /* Quick customer from the local list (null when the mobile is not in it) */
 function quickCustomer(m) {
   const r = S.cidx && S.cidx[m]; if (!r) return null;
-  return { mobile: m, name: r[1], address: r[2], existing: !!r[5], lastPurchase: r[6], quick: true, card: cardInfo(r[3], r[4]),
+  return { mobile: m, name: r[1], address: r[2], existing: !!r[5], lastPurchase: r[6], storeVisits: r[8] ? [r[8]] : [], storeOnly: !!r[9], quick: true, card: cardInfo(r[3], r[4]),
     ext: { loyalty: (r[3] || r[4]) ? [{ cardType: r[3], cardNo: r[4] }] : [], dsr: r[7] ? [{ employee: r[7], billDate: r[6] }] : [] } };
 }
 const PANEL_WAIT = '<div class="empty">Loading full customer details…</div>';
@@ -821,7 +811,6 @@ function billNoError(b) {
 /* ======================= New Bill ======================= */
 function initBill() {
   $('b-done').innerHTML = '';
-  fillEmployees('b-emp');
   if (!$('b-billdate').value) $('b-billdate').value = todayIso();
   $('b-billdate').max = todayIso();
 }
@@ -833,7 +822,7 @@ const billLookup = debounce(async () => {
     if (normMobile($('b-mobile').value) !== m) return;
     S.billLookup = d;
     autofill('b', d, refresh);
-    $('b-mstat').innerHTML = d.existing ? '<div class="warn a">⚠ Existing Customer' + (d.lastPurchase ? ' · Last Purchase: ' + esc(d.lastPurchase) : '') + '</div>' : '<div class="warn g">New Customer</div>';
+    $('b-mstat').innerHTML = d.existing ? '<div class="warn a">⚠ Existing Customer' + (d.lastPurchase ? ' · Last Purchase: ' + esc(d.lastPurchase) : '') + ((d.storeVisits || []).length ? (/^purchased$/i.test(d.storeStatus || '') ? ' · Store Purchase: ' : ' · Last Store Visit: ') + esc(d.storeVisits[0] + (d.storeStatus ? ' (' + d.storeStatus + ')' : '')) : '') + '</div>' : '<div class="warn g">New Customer</div>';
     if (!d.quick) renderCustomer('b-cust', d);
   };
   if (!cget('lk_' + m)) {
@@ -866,11 +855,10 @@ $('b-billno').addEventListener('input', billChecker('b-billno', 'b-billwarn', 'b
 $('b-save').addEventListener('click', async () => {
   if (S.billDup) return toast('This bill number is already entered.', 'err');
   if (billNoError($('b-billno').value.trim())) return toast(billNoError($('b-billno').value.trim()), 'err');
-  const p = { mobile: $('b-mobile').value, name: $('b-name').value, address: $('b-address').value, employee: $('b-emp').value,
+  const p = { mobile: $('b-mobile').value, name: $('b-name').value, address: $('b-address').value,
     billNo: $('b-billno').value, billDate: $('b-billdate').value };
   if (!normMobile(p.mobile)) return toast('Enter a valid 10-digit mobile number.', 'err');
   if (!p.name.trim()) return toast('Enter customer name.', 'err');
-  if (!p.employee) return toast('Select sales employee.', 'err');
   if (!cardCheck('b', p)) return;
   try {
     const d = await api('saveOriginalBill', p);
@@ -885,7 +873,6 @@ $('b-save').addEventListener('click', async () => {
 
 /* ======================= Referred Purchase ======================= */
 function initRef() {
-  fillEmployees('r-emp');
   if (!$('r-billdate').value) $('r-billdate').value = todayIso();
   $('r-billdate').max = todayIso();
   updatePreview();
@@ -931,10 +918,20 @@ const refLookup = debounce(async () => {
     autofill('r', d, refresh);
     if (d.existing) {
       const parts = []; if (d.lastPurchase) parts.push('Last Purchase: ' + d.lastPurchase);
-      const ly = (d.ext.loyalty || [])[0]; if (ly) parts.push('Loyalty Card: ' + ly.cardType + ' ' + ly.cardNo);
+      const ly = (d.ext.loyalty || [])[0]; if (ly && (ly.cardType || ly.cardNo)) parts.push('Loyalty Card: ' + ly.cardType + ' ' + ly.cardNo);
+      if ((d.storeVisits || []).length) parts.push((/^purchased$/i.test(d.storeStatus || '') ? 'Store Purchase: ' : 'Last Store Visit: ') + d.storeVisits[0] + (d.storeStatus ? ' (' + d.storeStatus + ')' : ''));
+      if (S.refApprove && d.storeOnly) {
+        $('r-mstat').innerHTML = `<div class="warn g">✅ <b>Eligible – Approved by ${esc(S.user.name)}</b><br>${esc(parts.join(' · '))}
+          <label class="appr"><input type="checkbox" id="r-approve" checked> Approve this store visit customer as eligible</label></div>`;
+        $('r-approve').onchange = () => { S.refApprove = $('r-approve').checked; show(d, true); };
+        updatePreview(); if (!d.quick) renderCustomer('r-cust', d);
+        return;
+      }
       $('r-mstat').innerHTML = `<div class="warn r">⛔ <b>Existing Customer – Not Eligible For Referral</b><br>${esc(parts.join(' · '))}<br>
         Referral is only for new customers. The code stays active for a new customer. Enter this purchase in Issue Code.
+        ${d.storeOnly ? '<label class="appr"><input type="checkbox" id="r-approve"> Approve this store visit customer as eligible (' + esc(S.user.name) + ')</label>' : ''}
         <div class="actions" style="margin-top:8px"><button class="btn sm pri" id="r-tobill">Go To Issue Code</button></div></div>`;
+      if (d.storeOnly) $('r-approve').onchange = () => { S.refApprove = $('r-approve').checked; show(d, true); };
       $('r-tobill').onclick = () => { const m = normMobile($('r-mobile').value); showPage('bill'); $('b-mobile').value = m; $('b-mobile').dispatchEvent(new Event('input')); };
     } else $('r-mstat').innerHTML = '<div class="warn g">✅ New Customer – Eligible For Referral</div>';
     updatePreview();
@@ -948,7 +945,7 @@ const refLookup = debounce(async () => {
   try { show(await capi('lk_' + m, 'lookupCustomer', { mobile: m }, d => show(d, true)), false);
   } catch (e) { $('r-cust').innerHTML = `<div class="warn r">${esc(e.message)}</div>`; }
 }, 350);
-$('r-mobile').addEventListener('input', () => { S.refLookup = null; if (!normMobile($('r-mobile').value)) clearAuto('r'); refLookup(); });
+$('r-mobile').addEventListener('input', () => { S.refLookup = null; S.refApprove = false; if (!normMobile($('r-mobile').value)) clearAuto('r'); refLookup(); });
 $('r-billno').addEventListener('input', billChecker('r-billno', 'r-billwarn', 'refDup'));
 ['r-gold', 'r-diamond', 'r-silver', 'r-billdate'].forEach(i => $(i).addEventListener('input', updatePreview));
 
@@ -970,7 +967,7 @@ function updatePreview() {
   const t = refTotal();
   $('r-total').value = isFinite(t) ? money(t) : '';
   $('r-preview').innerHTML = '';
-  if (!S.codeInfo || S.codeInfo.status === 'Used' || !(t > 0) || (S.refLookup && S.refLookup.existing)) return;
+  if (!S.codeInfo || S.codeInfo.status === 'Used' || !(t > 0) || (S.refLookup && S.refLookup.existing && !(S.refApprove && S.refLookup.storeOnly))) return;
   const bd = isoDay($('r-billdate').value), vd = dmyDay(S.codeInfo.validTill);
   if (bd == null || vd == null) return;
   const p = previewDecision(t, bd, vd);
@@ -982,29 +979,30 @@ async function saveRef(confirmExisting) {
   if (S.codeInfo.status === 'Used') return toast('This referral code is already used.', 'err');
   if (S.refDup) return toast('This bill number is already entered.', 'err');
   if (billNoError($('r-billno').value.trim())) return toast(billNoError($('r-billno').value.trim()), 'err');
-  const p = { code: S.codeInfo.code, mobile: $('r-mobile').value, name: $('r-name').value, address: $('r-address').value, employee: $('r-emp').value,
+  const p = { code: S.codeInfo.code, mobile: $('r-mobile').value, name: $('r-name').value, address: $('r-address').value,
     billNo: $('r-billno').value, billDate: $('r-billdate').value, gold: $('r-gold').value || 0, diamond: $('r-diamond').value || 0, silver: $('r-silver').value || 0, confirmExisting: !!confirmExisting };
   const m = normMobile(p.mobile);
   if (!m) return toast('Enter a valid 10-digit mobile number.', 'err');
   if (m === S.codeInfo.ownerMobile) return toast('Enter a different (new) mobile number.', 'err');
   if (!p.name.trim()) return toast('Enter customer name.', 'err');
-  if (!p.employee) return toast('Select sales employee.', 'err');
   if (!cardCheck('r', p)) return;
   if (!(refTotal() > 0)) return toast('Enter purchase amount for at least one item.', 'err');
   const bdx = isoDay(p.billDate), vdx = dmyDay(S.codeInfo.validTill);
   if (bdx != null && vdx != null && bdx > vdx) return toast('Code validity ended on ' + S.codeInfo.validTill + '. Codes cannot be extended.', 'err');
-  if (S.refLookup && S.refLookup.existing && normMobile(S.refLookup.mobile) === m) return toast('Existing customer: not eligible for referral. Enter this purchase in Issue Code.', 'err');
+  if (S.refLookup && S.refLookup.existing && normMobile(S.refLookup.mobile) === m && !(S.refApprove && S.refLookup.storeOnly)) return toast('Existing customer: not eligible for referral. Enter this purchase in Issue Code.', 'err');
+  if (S.refApprove && S.refLookup && S.refLookup.storeOnly) p.approveStoreVisit = true;
   try {
     const d = await api('saveReferredPurchase', p);
     cidxPut(normMobile(p.mobile), p.name.trim(), p.address.trim(), p.cardType, p.cardNo);
     if (d.needConfirm) { if (confirm('Existing customer, continue?')) return saveRef(true); return; }
     ['r-code', 'r-mobile', 'r-name', 'r-address', 'r-billno', 'r-gold', 'r-diamond', 'r-silver', 'r-total', 'r-ctype', 'r-cno'].forEach(i => { $(i).value = ''; delete $(i).dataset.auto; });
-    S.cardBlock.r = ''; S.cardOwner.r = ''; cardNote('r', '');
+    S.cardBlock.r = ''; S.cardOwner.r = ''; cardNote('r', ''); S.refApprove = false;
     S.codeInfo = null; ['r-codeinfo', 'r-mstat', 'r-billwarn', 'r-preview'].forEach(i => $(i).innerHTML = '');
     $('r-cust').innerHTML = '<div class="empty"><span class="e-ic">👤</span>Enter the referred customer\'s mobile number to see details.</div>';
     const cls = d.giftStatus === 'Eligible' ? 'g' : 'r';
     let msg = `✅ Purchase saved (${esc(d.txnId)}). Gift Status for ${esc(d.referringName)}: <b>${esc(d.giftStatus)}</b>${d.giftValue ? ' · Gift Value Rs ' + esc(money(d.giftValue)) : ''}${d.reason ? ' · ' + esc(d.reason) : ''}`;
-    msg += `<br>New Referral Code for the referred customer: <b>${esc(d.newCode)}</b> · Valid Till ${esc(d.newValidTill)}`;
+    msg += d.newCode ? `<br>New Referral Code for the referred customer: <b>${esc(d.newCode)}</b> · Valid Till ${esc(d.newValidTill)}`
+      : `<br>No referral code for ${esc(p.name.trim())} yet: no loyalty card. Create it later from Issue Code (the same Bill No can be used).`;
     startWizard(d.messages, `<div class="warn ${cls}">${msg}</div>`);
     refreshHome();
   } catch (e) { toast(e.message, 'err'); }
@@ -1144,7 +1142,7 @@ function openIssue(r) {
     <div>Referred Customer</div><div>${esc(r['Referred Name'])} (${esc(r['Referred Mobile'])})</div>
     <div>Referred Bill</div><div>${esc(r['Referred Bill No'])} · ${esc(r['Referred Bill Date'])}</div>
     <div>Purchase</div><div><b>Rs ${esc(money(r['Purchase Amount']))}</b> · Gold ${esc(money(r['Gold Amount']))} · Diamond ${esc(money(r['Diamond Amount']))} · Silver ${esc(money(r['Silver Amount']))}</div>
-    <div>Sales Employee</div><div>${esc(r['Sales Employee'])}</div></div>
+</div>
     <div class="warn a">🔒 Internal only. Purchase details are never sent to the customer.</div>
     <div class="row2"><div class="f"><label>Gift Name *</label><input id="gi-name"></div><div class="f"><label>Quantity *</label><input id="gi-qty" value="1" inputmode="numeric"></div></div>
     <div class="row2"><div class="f"><label>Gift Value (Rs) *${num(r['Slab Gift Value']) > 0 ? ' · From Gift Slab' : ''}</label><input id="gi-value" inputmode="decimal" ${num(r['Slab Gift Value']) > 0 ? `value="${esc(r['Slab Gift Value'])}" readonly style="background:#f6f1e3;font-weight:600"` : ''}></div><div class="f"><label>Gift Description</label><input id="gi-desc"></div></div>
@@ -1167,7 +1165,7 @@ function openIssue(r) {
 }
 
 /* ======================= Reports ======================= */
-const REPORTS = ['Admin-wise', 'Bill-wise', 'Customer-wise', 'Date-wise', 'Employee-wise', 'Ended Codes', 'Gift Eligible', 'Gift Issued', 'Gift Value', 'Message Log', 'Referral Code-wise', 'Referral Transactions'].sort((a, b) => a.localeCompare(b));
+const REPORTS = ['Admin-wise', 'Bill-wise', 'Customer-wise', 'Date-wise', 'Ended Codes', 'Gift Eligible', 'Gift Issued', 'Gift Value', 'Message Log', 'Referral Code-wise', 'Referral Transactions'].sort((a, b) => a.localeCompare(b));
 function initReports() { if (!$('rp-type').options.length) $('rp-type').innerHTML = REPORTS.map(r => `<option>${esc(r)}</option>`).join(''); }
 $('rp-load').onclick = () => loadReport();
 async function loadReport() {
