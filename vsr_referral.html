@@ -433,9 +433,14 @@ async function api(action, data, quiet) {
   if (!quiet) loading(true);
   try {
     if (connectReady) await connectReady;
+    if (!S.connect) { connectReady = loadConnect(); await connectReady; }
     const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: S.token, connect: S.connect || undefined }, data || {})) });
     const j = await r.json();
-    if (!j.ok) { const e = new Error(j.error || 'Something went wrong.'); e.code = j.code; throw e; }
+    if (!j.ok) {
+      let m = j.error || 'Something went wrong.';
+      if (/VSR Connect/.test(m)) m = (S.connect ? 'The backend is an older version: deploy ReferralBackend.gs as a New version. ' : 'This page could not read VSR Connect settings. Check internet and refresh. ') + '(' + m + ')';
+      const e = new Error(m); e.code = j.code; throw e;
+    }
     if (MUTATING.indexOf(action) >= 0) clearAfterChange(data);
     return j.data;
   } catch (e) {
