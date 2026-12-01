@@ -71,19 +71,20 @@
     display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:var(--shadow)}
   .hero .hi{font-size:18px;font-weight:700;color:var(--maroon)}
   .hero .dt{color:var(--muted);font-size:13px}
-  .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:22px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:22px}
   .stat{background:#fff;border:1px solid var(--gold-b);border-left:4px solid var(--gold2);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);display:flex;gap:10px;align-items:center;min-width:0}
   .stat .ic{font-size:20px;width:36px;height:36px;border-radius:10px;background:var(--gold-l);display:flex;align-items:center;justify-content:center;flex-shrink:0}
   .stat .n{font-size:19px;font-weight:700;color:var(--maroon);line-height:1.1}
   .stat .l{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .stat.g{border-left-color:#2e9e5b} .stat.a{border-left-color:#e0a400} .stat.r{border-left-color:#d0524a} .stat.b{border-left-color:#3b7dd8}
-  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:6px}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-bottom:6px}
   .tile{position:relative;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1px solid var(--gold-b);border-radius:12px;padding:12px 14px;cursor:pointer;
     box-shadow:var(--shadow);transition:transform .12s, box-shadow .12s, border-color .12s;font:inherit;color:inherit;min-width:0}
   .tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(122,92,18,.14);border-color:var(--gold2)}
   .tile .ti{font-size:22px;width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#fdf1cf,#f3d98a);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-  .tile .tt{font-weight:600;color:var(--maroon);font-size:14px}
-  .tile .ts2{font-size:12px;color:var(--muted)}
+  .tile > span:last-child{min-width:0}
+  .tile .tt{font-weight:600;color:var(--maroon);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile .ts2{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tile .badge{position:absolute;top:8px;right:10px}
   .badge{display:inline-block;min-width:20px;padding:1px 7px;border-radius:10px;background:var(--red);color:#fff;font-size:11px;font-weight:700;text-align:center}
   .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:600;white-space:nowrap}
@@ -230,24 +231,24 @@
       <div id="home-admin">
       <div class="stats" id="stats"></div>
 
-      <h3>🧾 Entry</h3>
+      <h3>🧾 Referral</h3>
       <div class="tiles">
-        <button class="tile" data-go="bill"><span class="ti">🔖</span><span><div class="tt">Generate Referral Code</div><div class="ts2">Customer purchase · create code</div></span></button>
-        <button class="tile" data-go="ref"><span class="ti">🤝</span><span><div class="tt">Referred Purchase</div><div class="ts2">Customer came with a code</div></span></button>
+        <button class="tile" data-go="bill"><span class="ti">🔖</span><span><div class="tt">Issue Code</div><div class="ts2">New purchase · give a code</div></span></button>
+        <button class="tile" data-go="ref"><span class="ti">🤝</span><span><div class="tt">Redeem Code</div><div class="ts2">Friend came with a code</div></span></button>
       </div>
-      <h3>🎁 Gifts And Messages</h3>
+      <h3>🎁 Rewards And Messages</h3>
       <div class="tiles">
-        <button class="tile" data-go="gifts"><span class="ti">🎁</span><span><div class="tt">Gift Management</div><div class="ts2">Issue eligible gifts</div></span></button>
-        <button class="tile" data-go="pending"><span class="ti">📨</span><span><div class="tt">Pending Messages</div><div class="ts2">WhatsApp / SMS not sent</div></span><span class="badge hidden" id="b-pm"></span></button>
+        <button class="tile" data-go="gifts"><span class="ti">🎁</span><span><div class="tt">Issue Reward</div><div class="ts2">Give eligible rewards</div></span></button>
+        <button class="tile" data-go="pending"><span class="ti">📨</span><span><div class="tt">Send Messages</div><div class="ts2">WhatsApp / SMS pending</div></span><span class="badge hidden" id="b-pm"></span></button>
       </div>
       <h3>📊 Reports</h3>
       <div class="tiles">
         <button class="tile" data-go="reports"><span class="ti">📊</span><span><div class="tt">Reports</div><div class="ts2">Search, filter &amp; export</div></span></button>
       </div>
       <div id="mis-tools" class="hidden">
-        <h3>⚙️ MIS</h3>
+        <h3>⚙️ MIS Settings</h3>
         <div class="tiles">
-          <button class="tile" data-go="settings"><span class="ti">⚙️</span><span><div class="tt">Settings</div><div class="ts2">Card types, gift slabs, validity</div></span></button>
+          <button class="tile" data-go="settings"><span class="ti">⚙️</span><span><div class="tt">Settings</div><div class="ts2">Card types, slabs, validity</div></span></button>
           <button class="tile" data-go="audit"><span class="ti">🗂️</span><span><div class="tt">Audit Log</div><div class="ts2">Who did what</div></span></button>
         </div>
       </div>
@@ -256,7 +257,7 @@
 
     <!-- New Bill -->
     <section id="pg-bill" class="page hidden">
-      <div class="phead"><div><h2>🔖 Generate Referral Code</h2><div class="sub">Enter customer details to create a referral code. Bill No is optional.</div></div></div>
+      <div class="phead"><div><h2>🔖 Issue Code</h2><div class="sub">Enter customer details to create a referral code. Bill No is optional.</div></div></div>
       <div class="grid2">
         <div class="card">
           <div class="sec-t">Customer</div>
@@ -286,7 +287,7 @@
 
     <!-- Referred Purchase -->
     <section id="pg-ref" class="page hidden">
-      <div class="phead"><div><h2>🤝 Referred Purchase</h2><div class="sub">Enter the referral code and the new customer's purchase.</div></div></div>
+      <div class="phead"><div><h2>🤝 Redeem Code</h2><div class="sub">Enter the referral code and the new customer's purchase.</div></div></div>
       <div class="grid2">
         <div class="card">
           <div class="sec-t">Referral Code</div>
@@ -326,21 +327,21 @@
 
     <!-- Message wizard -->
     <section id="pg-msg" class="page hidden">
-      <div class="phead"><div><h2>📨 Send Message</h2><div class="sub">Send each message, then confirm. Unsent messages stay in Pending Messages.</div></div></div>
+      <div class="phead"><div><h2>📨 Send Message</h2><div class="sub">Send each message, then confirm. Unsent messages stay in Send Messages.</div></div></div>
       <div id="m-result"></div>
       <div class="card" id="m-card" style="max-width:900px"></div>
     </section>
 
     <!-- Pending messages -->
     <section id="pg-pending" class="page hidden">
-      <div class="phead"><div><h2>📨 Pending Messages</h2><div class="sub">Messages not yet sent or skipped earlier.</div></div>
+      <div class="phead"><div><h2>📨 Send Messages</h2><div class="sub">Messages not yet sent or skipped earlier.</div></div>
         <div class="actions" style="margin:0"><button class="btn sm pri" id="pm-all">Send All One By One</button><button class="btn sm" id="pm-reload">Refresh</button></div></div>
       <div id="pm-list"></div>
     </section>
 
     <!-- Gifts -->
     <section id="pg-gifts" class="page hidden">
-      <div class="phead"><div><h2>🎁 Gift Management</h2><div class="sub">Enter the referral code the customer brings to issue the gift.</div></div></div>
+      <div class="phead"><div><h2>🎁 Issue Reward</h2><div class="sub">Enter the referral code the customer brings to issue the gift.</div></div></div>
       <div class="card" style="margin-bottom:16px;max-width:620px"><div class="sec-t">Issue Gift</div>
         <div class="f" style="margin:0"><label>Referral Code *</label><div class="inline"><input class="inp" id="g-code" placeholder="VSP1001KQT" style="text-transform:uppercase;font-weight:600;letter-spacing:1px"><button class="btn pri" id="g-open">Open</button></div></div></div>
       <div id="g-issue" class="card hidden" style="margin-bottom:16px"></div>
@@ -507,7 +508,7 @@ function showPage(p, push) {
 function current() { return S.stack[S.stack.length - 1]; }
 function goBack() {
   if (current() === 'msg' && S.queue.length && S.qi < S.queue.length) {
-    if (!confirm('Message not sent yet. Are you sure? It will stay in Pending Messages.')) return;
+    if (!confirm('Message not sent yet. Are you sure? It will stay in Send Messages.')) return;
     S.queue = []; S.qi = 0;
   }
   S.stack.pop();
@@ -586,9 +587,9 @@ function applyBoot(d) {
 /* ======================= Home ======================= */
 function renderHome() {
   const d = S.dash || {};
-  const items = [['👥', 'Customers', d.customers, ''], ['🔖', 'Codes Generated', d.codes, ''], ['🟢', 'Active Codes', d.active, 'g'], ['✔️', 'Used Codes', d.used, 'b'],
-    ['⏳', 'Ended Codes', d.ended, 'r'], ['🤝', 'Referred Purchases', d.referred, 'b'], ['🎯', 'Gifts Eligible', d.eligible, 'g'], ['🎁', 'Gifts Issued', d.issued, 'g'],
-    ['💰', 'Gift Value (Rs)', money(d.giftValue), ''], ['📨', 'Pending Messages', d.pendingMessages, d.pendingMessages ? 'r' : '']];
+  const items = [['👥', 'Customers', d.customers, ''], ['🔖', 'Codes Issued', d.codes, ''], ['🟢', 'Active Codes', d.active, 'g'], ['✔️', 'Used Codes', d.used, 'b'],
+    ['⏳', 'Ended Codes', d.ended, 'r'], ['🤝', 'Redeemed', d.referred, 'b'], ['🎯', 'Rewards Due', d.eligible, 'g'], ['🎁', 'Rewards Given', d.issued, 'g'],
+    ['💰', 'Reward Rs', money(d.giftValue), ''], ['📨', 'Messages Due', d.pendingMessages, d.pendingMessages ? 'r' : '']];
   $('stats').innerHTML = items.map(i => `<div class="stat ${i[3]}"><div class="ic">${i[0]}</div><div style="min-width:0"><div class="n">${esc(i[2] == null ? '–' : i[2])}</div><div class="l" title="${esc(i[1])}">${esc(i[1])}</div></div></div>`).join('');
   if (S.user) $('hello').textContent = 'Welcome, ' + S.user.name;
   $('today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
@@ -613,7 +614,7 @@ function homePopups(d) {
   if (d.pendingMessagesCount > 0) list.push(() => {
     const rows = (d.pendingMessages || []).slice(0, 10).map(m => `<tr><td>${esc(m.createdAt)}</td><td>${esc(m.type)}</td><td>${esc(m.name)}</td><td>${esc(m.mobile)}</td></tr>`).join('');
     const p = popup(`<h3 style="margin-top:0">📨 Pending Messages: ${d.pendingMessagesCount}</h3><div class="tw"><table class="t"><tr><th>Created</th><th>Type</th><th>Customer</th><th>Mobile</th></tr>${rows}</table></div>
-      <div class="actions"><button class="btn pri sm" data-a="open">Open Pending Messages</button><button class="btn sm" data-a="later">Later</button></div>`, next);
+      <div class="actions"><button class="btn pri sm" data-a="open">Open Send Messages</button><button class="btn sm" data-a="later">Later</button></div>`, next);
     p.el.querySelector('[data-a=open]').onclick = () => { p.el.remove(); showPage('pending'); };
     p.el.querySelector('[data-a=later]').onclick = () => { p.close(); };
   });
@@ -873,8 +874,8 @@ const refLookup = debounce(async () => {
       const parts = []; if (d.lastPurchase) parts.push('Last Purchase: ' + d.lastPurchase);
       const ly = (d.ext.loyalty || [])[0]; if (ly) parts.push('Loyalty Card: ' + ly.cardType + ' ' + ly.cardNo);
       $('r-mstat').innerHTML = `<div class="warn r">⛔ <b>Existing Customer – Not Eligible For Referral</b><br>${esc(parts.join(' · '))}<br>
-        Referral is only for new customers. The code stays active for a new customer. Enter this purchase in Generate Referral Code.
-        <div class="actions" style="margin-top:8px"><button class="btn sm pri" id="r-tobill">Go To Generate Referral Code</button></div></div>`;
+        Referral is only for new customers. The code stays active for a new customer. Enter this purchase in Issue Code.
+        <div class="actions" style="margin-top:8px"><button class="btn sm pri" id="r-tobill">Go To Issue Code</button></div></div>`;
       $('r-tobill').onclick = () => { const m = normMobile($('r-mobile').value); showPage('bill'); $('b-mobile').value = m; $('b-mobile').dispatchEvent(new Event('input')); };
     } else $('r-mstat').innerHTML = '<div class="warn g">✅ New Customer – Eligible For Referral</div>';
     updatePreview();
@@ -927,7 +928,7 @@ async function saveRef(confirmExisting) {
   if (!(refTotal() > 0)) return toast('Enter purchase amount for at least one item.', 'err');
   const bdx = isoDay(p.billDate), vdx = dmyDay(S.codeInfo.validTill);
   if (bdx != null && vdx != null && bdx > vdx) return toast('Code validity ended on ' + S.codeInfo.validTill + '. Codes cannot be extended.', 'err');
-  if (S.refLookup && S.refLookup.existing && normMobile(S.refLookup.mobile) === m) return toast('Existing customer: not eligible for referral. Enter this purchase in Generate Referral Code.', 'err');
+  if (S.refLookup && S.refLookup.existing && normMobile(S.refLookup.mobile) === m) return toast('Existing customer: not eligible for referral. Enter this purchase in Issue Code.', 'err');
   try {
     const d = await api('saveReferredPurchase', p);
     if (d.needConfirm) { if (confirm('Existing customer, continue?')) return saveRef(true); return; }
@@ -1018,7 +1019,7 @@ function renderStep() {
   };
   $('m-skip').onclick = () => {
     $('m-area').innerHTML = `<div class="warn r" style="margin-top:12px"><b>Skip Reason *</b><div class="f" style="margin:6px 0 0"><input id="m-reason" placeholder="Why can't it be sent now?"></div>
-      <div class="note">The message will stay in Pending Messages.</div><div class="actions"><button class="btn sm red" id="m-skip-ok">Skip</button><button class="btn sm" id="m-skip-x">Cancel</button></div></div>`;
+      <div class="note">The message will stay in Send Messages.</div><div class="actions"><button class="btn sm red" id="m-skip-ok">Skip</button><button class="btn sm" id="m-skip-x">Cancel</button></div></div>`;
     $('m-skip-x').onclick = () => { $('m-area').innerHTML = ''; };
     $('m-skip-ok').onclick = async () => {
       const r = $('m-reason').value.trim(); if (!r) return toast('Enter skip reason.', 'err');
