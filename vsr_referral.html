@@ -168,10 +168,15 @@
 
   /* Login */
   .login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;
-    background:radial-gradient(circle at 20% 20%,#fff6dc 0,#f3dfa6 40%,#7a2a2a 140%)}
-  .login .card{width:380px;max-width:100%;padding:26px;box-shadow:0 20px 50px rgba(91,26,26,.22)}
+    background:linear-gradient(135deg,#3b1f78 0%,#6b21a8 50%,#4a1880 100%)}
+  .login .card{width:400px;max-width:100%;padding:30px 28px;border:2px solid #ffd700;border-radius:20px;box-shadow:0 8px 40px rgba(107,33,168,.35)}
+  /* App name like VSR Connect: name in a curved box, tagline in a handwriting font */
+  .login .ic-name{display:table;margin:30px auto 0;font-size:25px;font-weight:800;letter-spacing:1px;padding:8px 26px;border-radius:16px;
+    border:2px solid #6b21a8;background-image:linear-gradient(135deg,#1e0f3d,#6b21a8 55%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .login .ic-tag{text-align:center;font-family:'Lucida Handwriting','Brush Script MT','Segoe Script',cursive;font-size:17px;color:#6b21a8;margin:12px 0 20px}
   .login .logo{width:58px;height:58px;font-size:16px;margin:0 auto 10px}
-  .login .logo.img{width:auto;height:84px;max-width:220px}
+  .login .logo.img{width:100%;height:auto;max-width:300px;margin:0 auto 4px}
+  .login .logo.img img{width:100%;height:auto}
   /* When the store logo is shown, hide the duplicate "VSR GOLD" text */
   .logo-on .login .t1, .logo-on .brand b{display:none}
   .logo-on .brand small{font-size:14px;font-weight:600;opacity:1}
@@ -199,7 +204,8 @@
   <div class="card">
     <div class="logo">VSR</div>
     <div class="t1">VSR GOLD</div>
-    <div class="sub">Infinity Circle (Referral &amp; Rewards) · Login</div>
+    <div class="ic-name">Infinity Circle</div>
+    <div class="ic-tag">Referral &amp; Rewards</div>
     <div class="f"><label>Email Address</label><input id="lg-email" type="email" autocomplete="username"></div>
     <div class="f"><label>Password</label><div class="pw"><input id="lg-pass" type="password" autocomplete="current-password"><button type="button" class="eye" id="lg-eye">👁 Show</button></div></div>
     <div id="lg-err" class="warn r hidden"></div>
@@ -523,11 +529,17 @@ function applyLogo(url) {
   document.body.classList.add('logo-on');
   document.querySelectorAll('.logo').forEach(el => { el.classList.add('img'); el.innerHTML = '<img src="' + url + '" alt="VSR GOLD">'; });
 }
+/* Logo straight from VSR Connect (Settings > Store Data), the same source the portal login page uses.
+   If that cannot be reached, the referral backend is asked instead. */
+const CONNECT_SETTINGS_URL = 'https://script.google.com/macros/s/AKfycbyZR0GpuTCgy2ErrFO4DOyBaN2USByivHUxN1QOeR67mkRM0l_pcmnodBt41KF29Wi0/exec';
+function saveLogo(url) { if (url && url !== ls('logo')) { ls('logo', url); applyLogo(url); } }
 function loadLogo() {
   applyLogo(ls('logo'));
-  fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'getLogo' }) })
-    .then(r => r.json()).then(j => { if (j.ok && j.data && j.data.dataUrl && j.data.dataUrl !== ls('logo')) { ls('logo', j.data.dataUrl); applyLogo(j.data.dataUrl); } })
-    .catch(() => { });
+  const viaBackend = () => fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'getLogo' }) })
+    .then(r => r.json()).then(j => { if (j.ok && j.data && j.data.dataUrl) saveLogo(j.data.dataUrl); }).catch(() => { });
+  fetch(CONNECT_SETTINGS_URL + '?action=storeSettings', { cache: 'no-store' })
+    .then(r => r.json()).then(j => { const st = (j && j.ok && j.settings) || {}; const u = st.logoDataUri || st.logoUrl; if (u) saveLogo(u); else viaBackend(); })
+    .catch(viaBackend);
 }
 $('lg-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 $('btn-logout').addEventListener('click', async () => { try { await api('logout', {}, true); } catch (e) { } ls('boot', null); $('lg-pass').type = 'password'; $('lg-eye').textContent = '👁 Show'; forceLogin(''); });
