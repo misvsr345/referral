@@ -1,1207 +1,1485 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Infinity Circle (Referral &amp; Rewards) – VSR GOLD</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<style>
-  :root{
-    --gold:#b8860b; --gold2:#d4a017; --gold-d:#7a5c12; --gold-l:#fbf3dc; --gold-b:#ead9a4;
-    --maroon:#5b1a1a; --ink:#2a2622; --muted:#7b7365; --bg:#f6f2e9; --card:#fff;
-    --red:#c0392b; --red-l:#fdeeec; --green:#1e8449; --green-l:#e9f7ef; --amber:#a66a00; --amber-l:#fff5df; --blue:#1f5fa8; --blue-l:#eaf2fc;
-    --shadow:0 2px 10px rgba(91,26,26,.06), 0 1px 2px rgba(0,0,0,.04); --radius:14px;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0}
-  body{font-family:"Poppins","Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
-  .hidden{display:none!important}
-  h2{font-size:20px;margin:0;color:var(--maroon);font-weight:700}
-  h3{font-size:14px;margin:18px 0 8px;color:var(--gold-d);font-weight:600;display:flex;align-items:center;gap:6px}
-  a{color:var(--gold)}
-  input,select,textarea,button{font-family:inherit}
+/**
+ * Infinity Circle (Referral & Rewards)
+ * Backend: ReferralBackend.gs (standalone Apps Script project)
+ *
+ * Deploy as Web App: Execute as = Me (mis@vsrgold.com), Who has access = Anyone.
+ * Data is saved only in the "VSR Referral System" spreadsheet (DB_ID below); its tabs and the
+ * daily 11 PM mail trigger are created automatically on first use. Other sheets are only read.
+ * Store details and Infinity Circle settings live in VSR Connect's "Store Settings" sheet
+ * (read and saved through the VSR Connect web app, CONNECT_SETTINGS_URL below).
+ */
 
-  /* Top bar */
-  .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 22px;
-    background:linear-gradient(100deg,#4a1414 0%,#6d2323 45%,#a7791a 100%);color:#fff;box-shadow:0 2px 12px rgba(0,0,0,.18)}
-  .brand{display:flex;align-items:center;gap:10px;min-width:0}
-  .logo{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#f6d77a,#c9971c);color:#4a1414;font-weight:800;font-size:12px;
-    display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5);flex-shrink:0}
-  .logo.img{background:none;box-shadow:none;border-radius:0;width:auto;min-width:38px;max-width:120px}
-  .logo.img img{height:100%;width:auto;max-width:100%;object-fit:contain;display:block}
-  .brand b{font-size:16px;letter-spacing:.3px;display:block;white-space:nowrap}
-  .brand small{font-size:11px;opacity:.85;display:block}
-  .who{display:flex;align-items:center;gap:10px;font-size:13px;min-width:0}
-  .who .u{text-align:right;line-height:1.2;min-width:0}
-  .who .u span{display:block;font-size:11px;opacity:.85}
-  .wrap{max-width:1440px;margin:0 auto;padding:22px 22px 40px}
+var TZ = 'Asia/Kolkata';
+var SESSION_HOURS = 12;
 
-  /* Page head */
-  .phead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-  .phead .sub{color:var(--muted);font-size:13px;margin-top:2px}
+var SRC = {
+  LEAVE: '1a2F1qUuIAB-XQ_s3uz9IrTsr4nLnkrKriVDkCmeHBmA',
+  LOYALTY: '1l4yzuIZlqbX-PvQ1kA6iDfMxkeLsrXklAJV2BwbIRbU',
+  GOLDEN: '1JWr-32oLxj32V_ZTQACtRL6GuCHCbEuly9ZAqjgyTRE',
+  DSR: '1bxfpoIP0qdZYoyNaTActQJL-Edu0Ce8zmYl-jKIiVk4',
+  FEEDBACK: '1J8N7OyXAbKb2i8qwUMSAS3XAIpKsw7IY3zjz91XK0bs',
+  MARKETING: '1EG6dtlfpKB2eftwyi0DrV0BCwiV2TKSvu3nPRsf8PNU'
+};
 
-  /* Buttons (compact) */
-  #st-form .t input{width:100%;box-sizing:border-box;min-width:64px;padding:7px 9px;border:1px solid var(--gold-b);border-radius:8px;font:inherit;background:#fff}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--gold-b);background:#fff;color:var(--gold-d);
-    padding:6px 13px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap;text-decoration:none;line-height:1.3;
-    transition:background .15s, box-shadow .15s, transform .05s}
-  .btn:hover{background:var(--gold-l)}
-  .btn:active{transform:translateY(1px)}
-  .btn.pri{background:linear-gradient(180deg,#d9a922,#b8860b);color:#fff;border-color:#a67c00;box-shadow:0 2px 6px rgba(184,134,11,.28)}
-  .btn.pri:hover{filter:brightness(1.06)}
-  .btn.red{border-color:#efb7b0;color:var(--red)} .btn.red:hover{background:var(--red-l)}
-  .btn.green{border-color:#a9dcbd;color:var(--green)} .btn.green:hover{background:var(--green-l)}
-  .btn.sm{padding:4px 10px;font-size:12px;border-radius:7px}
-  .btn:disabled{opacity:.5;cursor:not-allowed}
-  .btn.light{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.55);box-shadow:none}
-  .btn.light:hover{background:rgba(255,255,255,.22)}
+var SCHEMA = {
+  Customers: ['Mobile', 'Customer Name', 'Address', 'Existing Before Referral System', 'Not On WhatsApp',
+    'First Entered On', 'First Entered By', 'Last Updated On', 'Last Updated By'],
+  Bills: ['Bill No', 'Bill Date', 'Mobile', 'Customer Name', 'Bill Type', 'Total Amount', 'Gold Amount',
+    'Diamond Amount', 'Silver Amount', 'Sales Employee', 'Code Generated', 'Code Used', 'Entered By', 'Entered At',
+    'Card Type', 'Card No'],
+  Referral_Codes: ['Referral Code', 'Owner Mobile', 'Owner Name', 'Source Bill No', 'Bill Date',
+    'Original Valid Till', 'Current Valid Till', 'Status', 'Used By Mobile', 'Used Bill No', 'Used On',
+    'Extended Count', 'Created By', 'Created At', 'Card Type', 'Card No'],
+  Referral_Transactions: ['Txn ID', 'Referral Code', 'Original Bill No', 'Referring Mobile', 'Referring Name',
+    'Referred Mobile', 'Referred Name', 'Referred Bill No', 'Referred Bill Date', 'Purchase Amount',
+    'Gold Amount', 'Diamond Amount', 'Silver Amount', 'Existing Customer', 'Days After Valid Till',
+    'Gift Status', 'Status Reason', 'New Code For Referred', 'Sales Employee', 'Entered By', 'Entered At',
+    'Slab Gift Value'],
+  Gift_Issued: ['Gift ID', 'Txn ID', 'Referral Code', 'Referring Name', 'Referring Mobile', 'Original Bill No',
+    'Referred Name', 'Referred Mobile', 'Referred Bill No', 'Referred Purchase Amount', 'Gift Name',
+    'Gift Description', 'Quantity', 'Gift Value', 'Issued By', 'Issued At'],
+  Extension_Requests: ['Request ID', 'Txn ID', 'Referral Code', 'Requested At', 'Requested By', 'Rule',
+    'Valid Till Before', 'Referred Bill Date', 'Days Late', 'Purchase Amount', 'Status', 'Decided By',
+    'Decided At', 'New Valid Till', 'Reject Reason'],
+  Message_Log: ['Msg ID', 'Message Type', 'Related Code', 'Txn ID', 'Mobile', 'Customer Name', 'Message Text',
+    'Status', 'Channel', 'Skip Reason', 'Created At', 'Action By', 'Action At', 'Created By'],
+  Audit_Log: ['Timestamp', 'Admin Email', 'Admin Name', 'Role', 'Action', 'Record', 'Old Value', 'New Value'],
+  Sessions: ['Token', 'Email', 'Name', 'Role', 'Created At', 'Expires At'],
+  Daily_Mail_Log: ['Date', 'Gifts Count', 'Total Value', 'Recipients', 'Status', 'Sent At']
+};
 
-  /* Cards and layout */
-  .card{background:var(--card);border:1px solid var(--gold-b);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);min-width:0}
-  .card-t{font-weight:600;color:var(--maroon);font-size:14px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
-  .grid2{display:grid;grid-template-columns:minmax(360px,440px) minmax(0,1fr);gap:20px;align-items:start}
-  @media(max-width:980px){.grid2{grid-template-columns:minmax(0,1fr)}}
-  .sec{border-top:1px dashed var(--gold-b);margin:14px 0 0;padding-top:12px}
-  .sec-t{font-size:11px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+/* All settings come from VSR Connect: the "Store Settings" sheet behind this web app (StockBackend.gs).
+   Store details are edited in VSR Connect > Settings > Store Data; the Infinity Circle settings
+   (card types, gift slabs, validity, messages) are edited from this app's Settings page (MIS only). */
+var CONNECT_SETTINGS_URL = 'https://script.google.com/macros/s/AKfycbyZR0GpuTCgy2ErrFO4DOyBaN2USByivHUxN1QOeR67mkRM0l_pcmnodBt41KF29Wi0/exec';
+var CONNECT_KEEP_KEYS = ['storeName', 'address', 'contact', 'website', 'email', 'logoUrl',
+  'refCardTypes', 'refSlabs', 'refValidDays', 'refCollectionTime', 'refConditions', 'refBillPrefixes'];
+var CODE_LENGTH = 10;
+var CARD_NO_DIGITS = 4;
+var APP_NAME = 'Infinity Circle (Referral & Rewards)';
 
-  /* Dashboard */
-  .hero{background:linear-gradient(120deg,#fff 0%,#fbf3dc 100%);border:1px solid var(--gold-b);border-radius:var(--radius);padding:16px 20px;margin-bottom:18px;
-    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:var(--shadow)}
-  .hero .hi{font-size:18px;font-weight:700;color:var(--maroon)}
-  .hero .dt{color:var(--muted);font-size:13px}
-  .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:22px}
-  .stat{background:#fff;border:1px solid var(--gold-b);border-left:4px solid var(--gold2);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);display:flex;gap:10px;align-items:center;min-width:0}
-  .stat .ic{font-size:20px;width:36px;height:36px;border-radius:10px;background:var(--gold-l);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-  .stat .n{font-size:19px;font-weight:700;color:var(--maroon);line-height:1.1}
-  .stat .l{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .stat.g{border-left-color:#2e9e5b} .stat.a{border-left-color:#e0a400} .stat.r{border-left-color:#d0524a} .stat.b{border-left-color:#3b7dd8}
-  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-bottom:6px}
-  .tile{position:relative;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1px solid var(--gold-b);border-radius:12px;padding:12px 14px;cursor:pointer;
-    box-shadow:var(--shadow);transition:transform .12s, box-shadow .12s, border-color .12s;font:inherit;color:inherit;min-width:0}
-  .tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(122,92,18,.14);border-color:var(--gold2)}
-  .tile .ti{font-size:22px;width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#fdf1cf,#f3d98a);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-  .tile > span:last-child{min-width:0}
-  .tile .tt{font-weight:600;color:var(--maroon);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tile .ts2{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tile .badge{position:absolute;top:8px;right:10px}
-  .badge{display:inline-block;min-width:20px;padding:1px 7px;border-radius:10px;background:var(--red);color:#fff;font-size:11px;font-weight:700;text-align:center}
-  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:600;white-space:nowrap}
-  .tag.g{background:var(--green-l);color:var(--green)} .tag.r{background:var(--red-l);color:var(--red)}
-  .tag.a{background:var(--amber-l);color:var(--amber)} .tag.n{background:#efede8;color:#5c574e} .tag.b{background:var(--blue-l);color:var(--blue)}
+/* ======================= Web entry points ======================= */
 
-  /* Forms */
-  .f{margin-bottom:12px;min-width:0}
-  .f label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
-  .f input,.f select,.f textarea,.inp{width:100%;min-width:0;padding:8px 11px;border:1px solid #ddd2b4;border-radius:9px;font-size:14px;background:#fff;color:var(--ink);transition:border-color .15s, box-shadow .15s}
-  .f input:focus,.f select:focus,.f textarea:focus,.inp:focus{outline:none;border-color:var(--gold2);box-shadow:0 0 0 3px rgba(212,160,23,.18)}
-  .f input[readonly]{background:#faf6ea;font-weight:700;color:var(--maroon)}
-  .inline{display:flex;gap:8px;align-items:stretch}
-  .inline > input{flex:1;min-width:0}
-  .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-  .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  @media(max-width:520px){.row2,.row3{grid-template-columns:minmax(0,1fr)}}
-  .note{font-size:12px;color:var(--muted)}
-  .warn{padding:9px 12px;border-radius:10px;font-size:13px;margin:0 0 12px;line-height:1.5}
-  .warn.r{background:var(--red-l);color:#9b2c22;border:1px solid #f4c7c1}
-  .warn.a{background:var(--amber-l);color:#7d5300;border:1px solid #f1d9a3}
-  .warn.g{background:var(--green-l);color:#17693a;border:1px solid #bfe5cf}
-  .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
-  .actbar{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;border-top:1px solid #f1e7c9;margin-top:14px;padding-top:14px}
-  .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
-  .filters .f{margin:0;flex:1 1 160px}
-  .filters .f.w2{flex:2 1 240px}
+var BACKEND_VERSION = '2026-12-01 v7 (message dates)';
 
-  /* Tables */
-  .tw{overflow:auto;border:1px solid var(--gold-b);border-radius:12px;background:#fff;max-width:100%}
-  table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
-  table.t th{background:#f6ead0;color:#5c4510;text-align:left;padding:9px 10px;position:sticky;top:0;white-space:nowrap;font-weight:600;font-size:12px}
-  table.t td{padding:8px 10px;border-top:1px solid #f3ead2;vertical-align:top}
-  table.t tr:nth-child(even) td{background:#fffdf7}
-  table.t tr:hover td{background:#fff7e2}
-  table.t td .btn{margin:1px 0}
-
-  /* Customer panel */
-  .cust-top{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;background:linear-gradient(120deg,#fffaf0,#fbf0d4);border:1px solid var(--gold-b);border-radius:12px;padding:14px}
-  .photo{width:112px;height:136px;border:2px solid #fff;outline:1px solid var(--gold-b);border-radius:12px;background:#f3ecd9;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:11px;text-align:center;flex-shrink:0;box-shadow:var(--shadow)}
-  .photo img{width:100%;height:100%;object-fit:cover}
-  .cname{font-size:18px;font-weight:700;color:var(--maroon);line-height:1.2}
-  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
-  .kv{display:grid;grid-template-columns:minmax(110px,140px) minmax(0,1fr);gap:4px 12px;font-size:13px}
-  .kv div:nth-child(odd){color:var(--muted)}
-  .kv div:nth-child(even){font-weight:500;word-break:break-word}
-  .mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
-  .mini div{background:#fff;border:1px solid var(--gold-b);border-radius:10px;padding:8px;text-align:center}
-  .mini b{display:block;font-size:17px;color:var(--maroon)} .mini span{font-size:11px;color:var(--muted)}
-  @media(max-width:600px){.mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  .imgs{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
-  .imgs img{max-height:170px;border:1px solid var(--gold-b);border-radius:10px}
-  .empty{color:var(--muted);font-size:13px;padding:40px 20px;text-align:center}
-  .empty .e-ic{font-size:34px;display:block;margin-bottom:6px;opacity:.7}
-  .codecard{border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:13px;line-height:1.6}
-  .codecard .cc{font-size:17px;font-weight:700;letter-spacing:1px;color:var(--maroon)}
-
-  /* Message wizard */
-  .msgbox .hl{background:#ffe9a8;color:var(--maroon);padding:1px 6px;border-radius:5px;font-size:15px;letter-spacing:1px}
-  .msgbox{white-space:pre-wrap;background:#fffdf6;border:1px dashed var(--gold-b);border-radius:12px;padding:14px;font-size:13px;max-height:340px;overflow:auto}
-  .qr{display:inline-block;background:#fff;padding:10px;border:1px solid var(--gold-b);border-radius:12px}
-  .qr svg,.qr img{display:block;width:230px;height:230px}
-  .steps{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--gold);border-radius:20px;padding:2px 10px;margin-bottom:8px}
-  .smsgrid{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
-  .stack{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-
-  /* Popup (alerts only) */
-  .ovl{position:fixed;inset:0;background:rgba(40,20,10,.38);display:flex;align-items:center;justify-content:center;z-index:50;padding:14px}
-  .pop{background:#fff;border:2px solid var(--gold2);border-radius:14px;max-width:720px;width:100%;padding:18px 20px;position:relative;box-shadow:0 18px 40px rgba(0,0,0,.25);max-height:85vh;overflow:auto}
-  .pop .x{position:absolute;top:8px;right:10px;border:none;background:none;font-size:18px;cursor:pointer;color:var(--gold-d)}
-  .pop h3{margin-top:0;padding-right:26px}
-
-  #fab{margin-right:4px}
-
-  /* Loader and toast */
-  #loader{position:fixed;inset:0;background:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;z-index:60}
-  .spin{width:40px;height:40px;border:4px solid var(--gold-l);border-top-color:var(--gold);border-radius:50%;animation:sp .8s linear infinite}
-  @keyframes sp{to{transform:rotate(360deg)}}
-  #toast{position:fixed;right:18px;top:72px;z-index:70;display:flex;flex-direction:column;gap:8px;max-width:calc(100% - 36px)}
-  .ts{padding:10px 14px;border-radius:10px;color:#fff;font-size:13px;max-width:420px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
-  .ts.ok{background:var(--green)} .ts.err{background:var(--red)} .ts.inf{background:var(--gold-d)}
-
-  /* Login */
-  .login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;
-    background:linear-gradient(135deg,#3b1f78 0%,#6b21a8 50%,#4a1880 100%)}
-  .login .card{width:400px;max-width:100%;padding:30px 28px;border:2px solid #ffd700;border-radius:20px;box-shadow:0 8px 40px rgba(107,33,168,.35)}
-  /* App name like VSR Connect: name in a curved box, tagline in a handwriting font */
-  .login .ic-name{display:table;margin:30px auto 0;font-size:25px;font-weight:800;letter-spacing:1px;padding:8px 26px;border-radius:16px;
-    border:2px solid #6b21a8;background-image:linear-gradient(135deg,#1e0f3d,#6b21a8 55%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .login .ic-tag{text-align:center;font-family:'Lucida Handwriting','Brush Script MT','Segoe Script',cursive;font-size:17px;color:#6b21a8;margin:12px 0 20px}
-  .login .logo{width:58px;height:58px;font-size:16px;margin:0 auto 10px}
-  .login .logo.img{width:100%;height:auto;max-width:300px;margin:0 auto 4px}
-  .login .logo.img img{width:100%;height:auto}
-  /* When the store logo is shown, hide the duplicate "VSR GOLD" text */
-  .logo-on .login .t1, .logo-on .brand b{display:none}
-  .logo-on .brand small{font-size:14px;font-weight:600;opacity:1}
-  .pw{position:relative}
-  .pw input{padding-right:70px}
-  .pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:var(--gold-l);color:var(--gold-d);font-size:12px;font-weight:600;padding:4px 9px;border-radius:6px;cursor:pointer}
-  .login .t1{text-align:center;font-size:22px;font-weight:700;color:var(--maroon)}
-  .login .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:18px}
-
-  @media(max-width:640px){
-    .wrap{padding:14px 12px 30px}
-    .topbar{padding:8px 12px}
-    .brand small,.who .u span{display:none}
-    .who .u{display:none}
-    .brand b{font-size:14px}
-    .logo{width:32px;height:32px;font-size:11px}
-    .card{padding:14px}
-  }
-</style>
-</head>
-<body>
-
-<!-- ===================== Login ===================== -->
-<div id="pg-login" class="login hidden">
-  <div class="card">
-    <div class="logo">VSR</div>
-    <div class="t1">VSR GOLD</div>
-    <div class="ic-name">Infinity Circle</div>
-    <div class="ic-tag">Referral &amp; Rewards</div>
-    <div class="f"><label>Email Address</label><input id="lg-email" type="email" autocomplete="username"></div>
-    <div class="f"><label>Password</label><div class="pw"><input id="lg-pass" type="password" autocomplete="current-password"><button type="button" class="eye" id="lg-eye">👁 Show</button></div></div>
-    <div id="lg-err" class="warn r hidden"></div>
-    <div class="actions" style="justify-content:center"><button class="btn pri" id="lg-btn">🔐 Admin Login</button></div>
-    <div class="note" style="margin-top:14px;text-align:center"><a href="https://misvsr345.github.io/leave/" target="_blank" rel="noopener" id="lg-forgot">Forgot password?</a></div>
-  </div>
-</div>
-
-<!-- ===================== App ===================== -->
-<div id="app" class="hidden">
-  <div class="topbar">
-    <div class="brand"><button class="btn sm light hidden" id="fab">← Back</button><div class="logo">VSR</div><div><b>VSR GOLD</b><small>Infinity Circle (Referral &amp; Rewards)</small></div></div>
-    <div class="who"><div class="u" id="who"></div><button class="btn sm light" id="btn-logout">Logout</button></div>
-  </div>
-
-  <div class="wrap">
-
-    <!-- Home -->
-    <section id="pg-home" class="page">
-      <div class="hero"><div><div class="hi" id="hello">Welcome</div><div class="dt" id="today"></div></div>
-        <div class="note">♾️ Infinity Circle · Codes valid 180 days · One referral = one gift</div></div>
-      <div id="home-admin">
-      <div class="stats" id="stats"></div>
-
-      <h3>🧾 Referral</h3>
-      <div class="tiles">
-        <button class="tile" data-go="bill"><span class="ti">🔖</span><span><div class="tt">Issue Code</div><div class="ts2">New purchase · give a code</div></span></button>
-        <button class="tile" data-go="ref"><span class="ti">🤝</span><span><div class="tt">Redeem Code</div><div class="ts2">Friend came with a code</div></span></button>
-      </div>
-      <h3>🎁 Rewards And Messages</h3>
-      <div class="tiles">
-        <button class="tile" data-go="gifts"><span class="ti">🎁</span><span><div class="tt">Issue Reward</div><div class="ts2">Give eligible rewards</div></span></button>
-        <button class="tile" data-go="pending"><span class="ti">📨</span><span><div class="tt">Send Messages</div><div class="ts2">WhatsApp / SMS pending</div></span><span class="badge hidden" id="b-pm"></span></button>
-      </div>
-      <h3>📊 Reports</h3>
-      <div class="tiles">
-        <button class="tile" data-go="reports"><span class="ti">📊</span><span><div class="tt">Reports</div><div class="ts2">Search, filter &amp; export</div></span></button>
-      </div>
-      <div id="mis-tools" class="hidden">
-        <h3>⚙️ MIS Settings</h3>
-        <div class="tiles">
-          <button class="tile" data-go="settings"><span class="ti">⚙️</span><span><div class="tt">Settings</div><div class="ts2">Card types, slabs, validity</div></span></button>
-          <button class="tile" data-go="audit"><span class="ti">🗂️</span><span><div class="tt">Audit Log</div><div class="ts2">Who did what</div></span></button>
-        </div>
-      </div>
-      </div>
-    </section>
-
-    <!-- New Bill -->
-    <section id="pg-bill" class="page hidden">
-      <div class="phead"><div><h2>🔖 Issue Code</h2><div class="sub">Enter customer details to create a referral code. Bill No is optional.</div></div></div>
-      <div class="grid2">
-        <div class="card">
-          <div class="sec-t">Customer</div>
-          <div class="f"><label>Customer Mobile *</label><input id="b-mobile" inputmode="numeric" maxlength="14" placeholder="10-digit mobile"></div>
-          <div id="b-mstat"></div>
-          <div class="f"><label>Customer Name *</label><input id="b-name"></div>
-          <div class="f"><label>Address</label><input id="b-address"></div>
-          <div class="row2">
-            <div class="f"><label>Loyalty Card Type *</label><select id="b-ctype"><option value="">Select Card Type</option></select></div>
-            <div class="f"><label>Loyalty Card No *</label><input id="b-cno" placeholder="4 digits" maxlength="4" inputmode="numeric"></div>
-          </div>
-          <div id="b-cardnote"></div>
-          <div class="sec"><div class="sec-t">Bill</div>
-            <div class="f" id="b-empwrap"><label>Sales Employee *</label><select id="b-emp"></select></div>
-            <div class="row2">
-              <div class="f"><label>Bill No</label><input id="b-billno" placeholder="Optional"></div>
-              <div class="f"><label>Bill Date *</label><input id="b-billdate" type="date"></div>
-            </div>
-            <div id="b-billwarn"></div>
-            <div id="b-done"></div>
-          </div>
-          <div class="actbar"><button class="btn pri" id="b-save">Save &amp; Generate Code</button></div>
-        </div>
-        <div class="card" id="b-cust"><div class="empty"><span class="e-ic">👤</span>Enter a mobile number to see customer details.</div></div>
-      </div>
-    </section>
-
-    <!-- Referred Purchase -->
-    <section id="pg-ref" class="page hidden">
-      <div class="phead"><div><h2>🤝 Redeem Code</h2><div class="sub">Enter the referral code and the new customer's purchase.</div></div></div>
-      <div class="grid2">
-        <div class="card">
-          <div class="sec-t">Referral Code</div>
-          <div class="f"><div class="inline"><input class="inp" id="r-code" placeholder="VSP1001KQT" style="text-transform:uppercase;font-weight:600;letter-spacing:1px"><button class="btn" id="r-check">Check</button></div></div>
-          <div id="r-codeinfo"></div>
-          <div class="sec"><div class="sec-t">Referred Customer</div>
-            <div class="f"><label>Mobile *</label><input id="r-mobile" inputmode="numeric" maxlength="14" placeholder="10-digit mobile"></div>
-            <div id="r-mstat"></div>
-            <div class="f"><label>Customer Name *</label><input id="r-name"></div>
-            <div class="f"><label>Address</label><input id="r-address"></div>
-            <div class="row2">
-              <div class="f"><label>Loyalty Card Type *</label><select id="r-ctype"><option value="">Select Card Type</option></select></div>
-              <div class="f"><label>Loyalty Card No *</label><input id="r-cno" placeholder="4 digits" maxlength="4" inputmode="numeric"></div>
-            </div>
-            <div id="r-cardnote"></div>
-          </div>
-          <div class="sec"><div class="sec-t">Purchase</div>
-            <div class="f"><label>Sales Employee *</label><select id="r-emp"></select></div>
-            <div class="row2">
-              <div class="f"><label>Bill No</label><input id="r-billno" placeholder="Optional"></div>
-              <div class="f"><label>Bill Date *</label><input id="r-billdate" type="date"></div>
-            </div>
-            <div id="r-billwarn"></div>
-            <div class="row3">
-              <div class="f"><label>Gold (Rs)</label><input id="r-gold" inputmode="decimal"></div>
-              <div class="f"><label>Diamond (Rs)</label><input id="r-diamond" inputmode="decimal"></div>
-              <div class="f"><label>Silver (Rs)</label><input id="r-silver" inputmode="decimal"></div>
-            </div>
-            <div class="f"><label>Total Purchase (Rs)</label><input id="r-total" readonly></div>
-            <div id="r-preview"></div>
-          </div>
-          <div class="actbar"><button class="btn pri" id="r-save">Save Purchase</button></div>
-        </div>
-        <div class="card" id="r-cust"><div class="empty"><span class="e-ic">👤</span>Enter the referred customer's mobile number to see details.</div></div>
-      </div>
-    </section>
-
-    <!-- Message wizard -->
-    <section id="pg-msg" class="page hidden">
-      <div class="phead"><div><h2>📨 Send Message</h2><div class="sub">Send each message, then confirm. Unsent messages stay in Send Messages.</div></div></div>
-      <div id="m-result"></div>
-      <div class="card" id="m-card" style="max-width:900px"></div>
-    </section>
-
-    <!-- Pending messages -->
-    <section id="pg-pending" class="page hidden">
-      <div class="phead"><div><h2>📨 Send Messages</h2><div class="sub">Messages not yet sent or skipped earlier.</div></div>
-        <div class="actions" style="margin:0"><button class="btn sm pri" id="pm-all">Send All One By One</button><button class="btn sm" id="pm-reload">Refresh</button></div></div>
-      <div id="pm-list"></div>
-    </section>
-
-    <!-- Gifts -->
-    <section id="pg-gifts" class="page hidden">
-      <div class="phead"><div><h2>🎁 Issue Reward</h2><div class="sub">Enter the referral code the customer brings to issue the gift.</div></div></div>
-      <div class="card" style="margin-bottom:16px;max-width:620px"><div class="sec-t">Issue Gift</div>
-        <div class="f" style="margin:0"><label>Referral Code *</label><div class="inline"><input class="inp" id="g-code" placeholder="VSP1001KQT" style="text-transform:uppercase;font-weight:600;letter-spacing:1px"><button class="btn pri" id="g-open">Open</button></div></div></div>
-      <div id="g-issue" class="card hidden" style="margin-bottom:16px"></div>
-      <div class="inline" style="max-width:420px;margin:18px 0 4px"><input class="inp" id="g-q" placeholder="Search code, name or mobile"><button class="btn sm" id="g-search">Search</button></div>
-      <div id="g-list"></div>
-    </section>
-
-    <!-- Reports -->
-    <section id="pg-reports" class="page hidden">
-      <div class="phead"><div><h2>📊 Reports</h2><div class="sub">Choose a report, filter by date and export to Excel.</div></div></div>
-      <div class="card" style="margin-bottom:14px">
-        <div class="filters">
-          <div class="f w2"><label>Report</label><select id="rp-type"></select></div>
-          <div class="f"><label>From</label><input id="rp-from" type="date"></div>
-          <div class="f"><label>To</label><input id="rp-to" type="date"></div>
-          <div class="f w2"><label>Search</label><input id="rp-q"></div>
-          <div class="actions" style="margin:0"><button class="btn sm pri" id="rp-load">Load</button><button class="btn sm" id="rp-exp">Export Excel</button></div>
-        </div>
-      </div>
-      <div id="rp-out"></div>
-    </section>
-
-    <!-- Settings -->
-    <section id="pg-settings" class="page hidden">
-      <div class="phead"><div><h2>⚙️ Settings</h2><div class="sub">MIS only. Saved in VSR Connect (Store Settings sheet).</div></div></div>
-      <div id="st-form" style="max-width:820px"></div>
-    </section>
-
-    <!-- Audit -->
-    <section id="pg-audit" class="page hidden">
-      <div class="phead"><div><h2>🗂️ Audit Log</h2><div class="sub">MIS only.</div></div></div>
-      <div class="card" style="margin-bottom:14px">
-        <div class="filters">
-          <div class="f"><label>From</label><input id="au-from" type="date"></div>
-          <div class="f"><label>To</label><input id="au-to" type="date"></div>
-          <div class="f w2"><label>Search</label><input id="au-q"></div>
-          <div class="actions" style="margin:0"><button class="btn sm pri" id="au-load">Load</button></div>
-        </div>
-      </div>
-      <div id="au-out"></div>
-    </section>
-
-  </div>
-</div>
-
-<div id="loader" class="hidden"><div class="spin"></div></div>
-<div id="toast"></div>
-<div id="popwrap"></div>
-
-<script>
-/* ======================= Config ======================= */
-const API_URL = 'https://script.google.com/macros/s/AKfycbyOTCvGqicq6WibHbAq7p6SUw9Nc4T7u0YjYBmeskTZVn3na2MM3skoudHWX_ZRltM/exec';
-
-/* ======================= State and helpers ======================= */
-const S = { token: '', user: null, settings: {}, employees: [], stack: [], queue: [], qi: 0, result: null, cardBlock: {}, cardOwner: {},
-  codeInfo: null, refLookup: null, billLookup: null, billDup: false, refDup: false, report: null, giftRows: [] };
-const $ = id => document.getElementById(id);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-function ls(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('vsrref_' + k) || 'null'); if (v === null) localStorage.removeItem('vsrref_' + k); else localStorage.setItem('vsrref_' + k, JSON.stringify(v)); } catch (e) { return null; } }
-function money(n) { n = Math.round(Number(n) || 0); const s = String(Math.abs(n)); let l = s.slice(-3), r = s.slice(0, -3); if (r) l = ',' + l; r = r.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (n < 0 ? '-' : '') + r + l; }
-function normMobile(v) { let d = String(v || '').replace(/\D/g, ''); if (d.length > 10) d = d.slice(-10); return /^[6-9]\d{9}$/.test(d) ? d : ''; }
-function todayIso() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-function isoDay(s) { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5) : null; }
-function dmyDay(s) { const m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? Math.round(Date.UTC(+m[3], +m[2] - 1, +m[1]) / 864e5) : null; }
-function num(v) { const n = Number(String(v == null ? '' : v).replace(/[,\s]/g, '')); return isFinite(n) ? n : NaN; }
-function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
-function toast(msg, type) { const d = document.createElement('div'); d.className = 'ts ' + (type || 'inf'); d.textContent = msg; $('toast').appendChild(d); setTimeout(() => d.remove(), type === 'err' ? 6000 : 3500); }
-let loadCount = 0;
-function loading(on) { loadCount += on ? 1 : -1; if (loadCount < 0) loadCount = 0; $('loader').classList.toggle('hidden', loadCount === 0); }
-
-/* Store details and Infinity Circle settings come from VSR Connect (Store Settings sheet).
-   The page reads them here and sends them with every request, so the backend always has them. */
-const CONNECT_SETTINGS_URL = 'https://script.google.com/macros/s/AKfycbyZR0GpuTCgy2ErrFO4DOyBaN2USByivHUxN1QOeR67mkRM0l_pcmnodBt41KF29Wi0/exec';
-const CONNECT_KEYS = ['storeName', 'address', 'contact', 'website', 'email', 'logoUrl', 'refCardTypes', 'refSlabs', 'refValidDays', 'refCollectionTime', 'refConditions'];
-function keepConnect(st) { const o = {}; CONNECT_KEYS.forEach(k => o[k] = st[k] == null ? '' : String(st[k])); return o; }
-S.connect = ls('connect');
-function loadConnect() {
-  return fetch(CONNECT_SETTINGS_URL + '?action=storeSettings', { cache: 'no-store' }).then(r => r.json()).then(j => {
-    const st = (j && j.ok && j.settings) || null;
-    if (!st) return null;
-    S.connect = keepConnect(st); ls('connect', S.connect);
-    const u = st.logoDataUri || st.logoUrl; if (u) saveLogo(u);
-    return st;
-  }).catch(() => null);
+function doGet() {
+  return json_({ ok: true, app: APP_NAME, version: BACKEND_VERSION });
 }
-let connectReady = null;
-async function api(action, data, quiet) {
-  if (!quiet) loading(true);
+
+function doPost(e) {
+  var out;
   try {
-    if (connectReady) await connectReady;
-    if (!S.connect) { connectReady = loadConnect(); await connectReady; }
-    const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: S.token, connect: S.connect || undefined }, data || {})) });
-    const j = await r.json();
-    if (!j.ok) {
-      let m = j.error || 'Something went wrong.';
-      if (/VSR Connect/.test(m)) m = (S.connect ? 'The backend is an older version: deploy ReferralBackend.gs as a New version. ' : 'This page could not read VSR Connect settings. Check internet and refresh. ') + '(' + m + ')';
-      const e = new Error(m); e.code = j.code; throw e;
-    }
-    if (MUTATING.indexOf(action) >= 0) clearAfterChange(data);
-    return j.data;
-  } catch (e) {
-    if (e.code === 'AUTH') { forceLogin(e.message); }
-    if (e instanceof TypeError) e.message = 'Network error. Check internet and try again.';
-    throw e;
-  } finally { if (!quiet) loading(false); }
+    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    out = { ok: true, data: route_(req) };
+  } catch (err) {
+    var msg = String((err && err.message) || err);
+    out = { ok: false, error: msg.replace(/^AUTH:\s*/, ''), code: msg.indexOf('AUTH:') === 0 ? 'AUTH' : '' };
+  }
+  return json_(out);
 }
 
-const MUTATING = ['saveOriginalBill', 'saveReferredPurchase', 'markMessage', 'issueGift', 'saveSettings'];
-function clearAfterChange(data) {
-  try {
-    const keep = ['ph_'];
-    const del = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i); if (!k || k.indexOf('vsrref_c_') !== 0) continue;
-      const kk = k.slice(9);
-      if (keep.some(x => kk.indexOf(x) === 0)) continue;
-      if (kk.indexOf('lk_') === 0 && !(data && data.mobile && kk === 'lk_' + normMobile(data.mobile))) continue;
-      del.push(k);
-    }
-    del.forEach(k => localStorage.removeItem(k));
-  } catch (e) { }
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
-/* Browser cache: show saved data instantly, then refresh from the server in the background. */
-function cget(k) { try { const v = localStorage.getItem('vsrref_c_' + k); return v ? JSON.parse(v).v : null; } catch (e) { return null; } }
-function cset(k, v) {
-  const put = () => localStorage.setItem('vsrref_c_' + k, JSON.stringify({ t: Date.now(), v }));
-  try { put(); } catch (e) {
+
+var CURRENT_USER_ = null;
+
+function route_(req) {
+  var a = req.action;
+  /* Settings the page itself read from VSR Connect (used when this script cannot reach Connect directly). */
+  CONNECT_CLIENT_ = (req.connect && typeof req.connect === 'object') ? req.connect : null;
+  if (a === 'login') {
+    if (req.mode === 'employee') throw new Error('Employee login is closed. Please use Admin login.');
+    return login_(req.email, req.password);
+  }
+  if (a === 'getLogo') return getLogo_();
+  var user = auth_(req.token);
+  CURRENT_USER_ = user;
+  switch (a) {
+    case 'logout': return logout_(req.token);
+    case 'bootstrap': return bootstrap_(user);
+    case 'lookupCustomer': return lookupCustomer_(user, req.mobile);
+    case 'checkBill': return checkBill_(req.billNo);
+    case 'lookupCard': return lookupCardNo_(req.cardNo);
+    case 'customerIndex': return customerIndex_();
+    case 'saveOriginalBill': return saveOriginalBill_(user, req);
+    case 'getCodeInfo': return getCodeInfo_(req.code);
+    case 'saveReferredPurchase': return saveReferredPurchase_(user, req);
+    case 'getPendingMessages': return getPendingMessages_();
+    case 'markMessage': return markMessage_(user, req);
+    case 'getEligibleGifts': return getEligibleGifts_(req.q);
+    case 'getGiftByCode': return getGiftByCode_(req.code);
+    case 'issueGift': return issueGift_(user, req);
+    case 'getDashboard': return getDashboard_();
+    case 'getReport': return getReport_(req);
+    case 'getSettings': return getSettingsView_(user);
+    case 'saveSettings': return saveSettings_(user);
+    case 'getAudit': return getAudit_(user, req);
+    case 'getPhoto': return getPhoto_(req.fileId);
+    default: throw new Error('Unknown action.');
+  }
+}
+
+/* ======================= Database ======================= */
+
+var DB_CACHE_ = null;
+/* All data is saved in this file only: the "VSR Referral System" spreadsheet that holds this Apps Script. */
+var DB_ID = '14lo_7hCXtfwAtX_00X9smGo1O53smSphLTulY99xKwA';
+
+function db_() {
+  if (DB_CACHE_) return DB_CACHE_;
+  var ss = SpreadsheetApp.openById(DB_ID);
+  DB_CACHE_ = ss;
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('SCHEMA_OK_' + DB_ID + '_v4') !== '1') {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try { if (props.getProperty('SCHEMA_OK_' + DB_ID + '_v4') !== '1') ensureSchema_(ss); } finally { lock.releaseLock(); }
+  }
+  return ss;
+}
+
+function ensureSchema_(ss) {
+  Object.keys(SCHEMA).forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    if (!sh) sh = ss.insertSheet(name);
+    var headers = SCHEMA[name];
+    if (sh.getMaxColumns() < headers.length) sh.insertColumnsAfter(sh.getMaxColumns(), headers.length - sh.getMaxColumns());
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#f3e3b5');
+    sh.getRange(1, 1, sh.getMaxRows(), headers.length).setNumberFormat('@');
+    sh.setFrozenRows(1);
+  });
+  ['Sheet1', 'Sheet 1'].forEach(function (n) {
+    var def = ss.getSheetByName(n);
+    if (def && ss.getSheets().length > 1 && def.getLastRow() === 0) ss.deleteSheet(def);
+  });
+  try { migrateInfinityCircle_(); } catch (e) { /* settings not reachable now: codes keep their dates, nothing lost */ }
+  PropertiesService.getScriptProperties().setProperty('SCHEMA_OK_' + DB_ID + '_v4', '1');
+}
+
+/* One-time move to the Infinity Circle policy: 180-day validity, no extensions. */
+function migrateInfinityCircle_() {
+  var days = cfg_()['Code Valid Days'];
+  var rc = tbl_('Referral_Codes');
+  for (var j = 1; j < rc.raw.length; j++) {
+    var o = obj_(rc, rc.raw[j]);
+    if (o['Status'] !== 'Active') continue;
+    var bd = dmyToDay_(o['Bill Date']);
+    if (bd == null) continue;
+    var vt = dayToDmy_(bd + days - 1);
+    if (vt !== o['Current Valid Till']) updateRow_('Referral_Codes', j + 1, { 'Original Valid Till': vt, 'Current Valid Till': vt });
+  }
+  var tx = tbl_('Referral_Transactions');
+  for (var k = 1; k < tx.raw.length; k++) {
+    if (tx.raw[k][tx.idx['Gift Status']] === 'Pending Approval') {
+      updateRow_('Referral_Transactions', k + 1, { 'Gift Status': 'Not Eligible', 'Status Reason': 'Code validity ended (no extension)' });
+    }
+  }
+  var er = tbl_('Extension_Requests');
+  for (var m = 1; m < er.raw.length; m++) {
+    if (er.raw[m][er.idx['Status']] === 'Pending') {
+      updateRow_('Extension_Requests', m + 1, { 'Status': 'Closed', 'Decided By': 'System', 'Decided At': nowStr_(), 'Reject Reason': 'Extensions removed (Infinity Circle policy)' });
+    }
+  }
+}
+
+function sheet_(name) { return db_().getSheetByName(name); }
+
+function tbl_(name) {
+  var sh = db_().getSheetByName(name);
+  var vals = sh.getDataRange().getDisplayValues();
+  var headers = SCHEMA[name];
+  var idx = {};
+  headers.forEach(function (h, i) { idx[h] = i; });
+  var rows = vals.slice(1).filter(function (r) { return r.join('') !== ''; });
+  return { sh: sh, headers: headers, idx: idx, rows: rows, raw: vals };
+}
+
+function obj_(t, r) {
+  var o = {};
+  t.headers.forEach(function (h, i) { o[h] = r[i] == null ? '' : r[i]; });
+  return o;
+}
+
+function findRow_(name, col, value) {
+  var t = tbl_(name);
+  var c = t.idx[col];
+  var v = String(value).trim().toUpperCase();
+  for (var i = 1; i < t.raw.length; i++) {
+    if (String(t.raw[i][c]).trim().toUpperCase() === v) return { rowNum: i + 1, obj: obj_(t, t.raw[i]) };
+  }
+  return null;
+}
+
+function appendObj_(name, o) {
+  var sh = sheet_(name);
+  var headers = SCHEMA[name];
+  var row = headers.map(function (h) { return o[h] == null ? '' : String(o[h]); });
+  var r = sh.getLastRow() + 1;
+  sh.getRange(r, 1, 1, headers.length).setNumberFormat('@').setValues([row]);
+  return r;
+}
+
+function updateRow_(name, rowNum, o) {
+  var sh = sheet_(name);
+  var headers = SCHEMA[name];
+  Object.keys(o).forEach(function (k) {
+    var c = headers.indexOf(k);
+    if (c >= 0) sh.getRange(rowNum, c + 1).setNumberFormat('@').setValue(o[k] == null ? '' : String(o[k]));
+  });
+}
+
+function nextId_(name, prefix) {
+  var sh = sheet_(name);
+  var n = Math.max(sh.getLastRow() - 1, 0) + 1;
+  return prefix + ('000000' + n).slice(-6);
+}
+
+/* ======================= Helpers ======================= */
+
+function nowStr_() { return Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm'); }
+function todayDmy_() { return Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy'); }
+function todayDay_() { return dmyToDay_(todayDmy_()); }
+function pad2_(n) { return ('0' + n).slice(-2); }
+
+function dmyToDay_(s) {
+  var m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (!m) return null;
+  return Math.round(Date.UTC(+m[3], +m[2] - 1, +m[1]) / 86400000);
+}
+
+function isoToDay_(s) {
+  var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return null;
+  return Math.round(d.getTime() / 86400000);
+}
+
+function dayToDmy_(n) {
+  var d = new Date(n * 86400000);
+  return pad2_(d.getUTCDate()) + '/' + pad2_(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+}
+
+function normMobile_(v) {
+  var d = String(v == null ? '' : v).replace(/\D/g, '');
+  if (d.length > 10) d = d.slice(-10);
+  return /^[6-9]\d{9}$/.test(d) ? d : '';
+}
+
+function normBill_(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
+function normCode_(v) { return String(v == null ? '' : v).replace(/\s/g, '').toUpperCase(); }
+
+function num_(v) {
+  var n = Number(String(v == null ? '' : v).replace(/[,\s₹]/g, ''));
+  return isFinite(n) ? n : NaN;
+}
+
+function money_(n) {
+  n = Math.round(Number(n) || 0);
+  var s = String(Math.abs(n));
+  var last3 = s.slice(-3);
+  var rest = s.slice(0, -3);
+  if (rest) last3 = ',' + last3;
+  rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+  return (n < 0 ? '-' : '') + rest + last3;
+}
+
+function cleanText_(v, max) {
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max || 200);
+}
+
+function properCase_(s) {
+  return cleanText_(s, 120).toLowerCase().replace(/(^|[\s.\-'(])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
+}
+
+/* Raw settings from VSR Connect (null if it cannot be reached; the reason is kept in CONNECT_ERR_). */
+var CONNECT_ERR_ = '';
+var CONNECT_CLIENT_ = null;
+
+function keepConnect_(src) {
+  var keep = {};
+  CONNECT_KEEP_KEYS.forEach(function (k) { keep[k] = src[k] == null ? '' : String(src[k]).slice(0, 3000); });
+  return keep;
+}
+function fetchConnectRaw_() {
+  CONNECT_ERR_ = '';
+  try {
+    var r = UrlFetchApp.fetch(CONNECT_SETTINGS_URL + '?action=storeSettings', { muteHttpExceptions: true, followRedirects: true });
+    var code = r.getResponseCode(), text = r.getContentText() || '';
+    if (code !== 200) { CONNECT_ERR_ = 'HTTP ' + code + ': ' + text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 120); return null; }
+    var b;
+    try { b = JSON.parse(text); } catch (pe) { CONNECT_ERR_ = 'Not a data reply (the VSR Connect web app may need "Who has access: Anyone"): ' + text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 100); return null; }
+    if (!(b && b.ok && b.settings)) { CONNECT_ERR_ = 'Reply without settings: ' + text.slice(0, 120); return null; }
+    return b.settings;
+  } catch (e) { CONNECT_ERR_ = String((e && e.message) || e).slice(0, 200); return null; }
+}
+
+/* Run this once from the Apps Script editor (select checkConnectSettings, press Run).
+   It asks Google for the permission to read VSR Connect, then shows in the log what was read. */
+function checkConnectSettings() {
+  var raw = fetchConnectRaw_();
+  if (!raw) { Logger.log('NOT OK: ' + CONNECT_ERR_); return 'NOT OK: ' + CONNECT_ERR_; }
+  CacheService.getScriptCache().remove('IC_CFG');
+  connectSettings_(true);
+  var c = cfg_();
+  var msg = 'OK. Store: ' + c['Store Name'] + ' | Card types: ' + c.cardTypes.map(function (x) { return x.name + '=' + x.prefix; }).join(', ') +
+    ' | Slabs: ' + c.slabs.length + ' | Valid days: ' + c['Code Valid Days'];
+  Logger.log(msg);
+  return msg;
+}
+
+/* Settings from VSR Connect, kept for 5 minutes. If Connect cannot be reached, the last good copy is used. */
+function connectSettings_(fresh) {
+  var cache = CacheService.getScriptCache();
+  if (!fresh) { var c = cache.get('IC_CFG'); if (c) return JSON.parse(c); }
+  var props = PropertiesService.getScriptProperties();
+  var raw = fetchConnectRaw_();
+  if (raw && raw.logoDataUri && String(raw.logoDataUri).length < 95000) cache.put('IC_LOGO', String(raw.logoDataUri), 21600);
+  var src = raw || CONNECT_CLIENT_;
+  if (src && src.storeName !== undefined) {
+    var keep = keepConnect_(src);
+    var js = JSON.stringify(keep);
+    cache.put('IC_CFG', js, 300);
+    try { props.setProperty('IC_CFG_LAST', js); } catch (e) { }
+    return keep;
+  }
+  var last = props.getProperty('IC_CFG_LAST');
+  if (last) return JSON.parse(last);
+  throw new Error('Could not load settings from VSR Connect. ' + (CONNECT_ERR_ ? 'Reason: ' + CONNECT_ERR_ : 'Please try again.'));
+}
+
+function jsonList_(v) {
+  try { var x = JSON.parse(String(v || '')); return Array.isArray(x) ? x : []; } catch (e) { return []; }
+}
+
+function cfg_() {
+  var s = connectSettings_(false);
+  var storeName = cleanText_(s.storeName, 80);
+  var address = String(s.address || '').trim();
+  /* The Connect address may start with the store name; the message footer prints the name on its own line. */
+  if (storeName && address.toLowerCase().indexOf(storeName.toLowerCase()) === 0) address = address.slice(storeName.length).replace(/^[\s,\-]+/, '');
+  var cards = jsonList_(s.refCardTypes).map(function (x) {
+    return { name: cleanText_(x.name, 60), prefix: String(x.prefix || '').toUpperCase().trim() };
+  }).filter(function (x) { return x.name && /^[A-Z]{2,4}$/.test(x.prefix); })
+    .sort(function (a, b) { return a.name.localeCompare(b.name); });
+  var slabs = jsonList_(s.refSlabs).map(function (x) {
+    var to = (x.to === '' || x.to == null) ? null : num_(x.to);
+    return { from: num_(x.from), to: (to === null || isNaN(to)) ? null : to, value: num_(x.value) };
+  }).filter(function (x) { return x.from >= 0 && x.value > 0; }).sort(function (a, b) { return a.from - b.from; });
+  var days = Math.floor(num_(s.refValidDays));
+  return {
+    'Store Name': storeName, 'Store Address': address, 'Store Contact': String(s.contact || '').trim(),
+    'Code Valid Days': days > 0 ? days : 0, 'Collection Time': cleanText_(s.refCollectionTime, 100),
+    'Conditions Text': cleanText_(s.refConditions, 300), cardTypes: cards, slabs: slabs,
+    billPrefixes: String(s.refBillPrefixes || '').toUpperCase().split(/[\s,]+/).filter(function (x) { return /^[A-Z]{1,3}$/.test(x); })
+  };
+}
+
+function needValidDays_(c) {
+  if (!(c['Code Valid Days'] > 0)) throw new Error('Code Valid Days is not set. MIS: open Settings and save it.');
+  return c['Code Valid Days'];
+}
+
+/* Gift slab for a purchase amount: the slab with the highest From that is not above the amount.
+   An amount between one slab's To and the next slab's From (paise) stays in the lower slab. */
+function slabFor_(amount, slabs) {
+  var hit = null;
+  (slabs || []).forEach(function (sl) { if (amount >= sl.from) hit = sl; });
+  if (hit && hit.to !== null && amount >= hit.to + 1) return null;
+  return hit;
+}
+
+function audit_(user, action, record, oldV, newV) {
+  try {
+    appendObj_('Audit_Log', {
+      'Timestamp': nowStr_(), 'Admin Email': user ? user.email : '', 'Admin Name': user ? user.name : 'System',
+      'Role': user ? user.role : '', 'Action': action, 'Record': record || '',
+      'Old Value': oldV == null ? '' : String(oldV).slice(0, 500), 'New Value': newV == null ? '' : String(newV).slice(0, 500)
+    });
+  } catch (e) { /* audit must never stop the main action */ }
+}
+
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('System is busy. Please try again.');
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+function normH_(h) { return String(h || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+function findH_(headers, cands) {
+  var i, j;
+  for (j = 0; j < cands.length; j++) for (i = 0; i < headers.length; i++) if (headers[i] === cands[j]) return i;
+  for (j = 0; j < cands.length; j++) for (i = 0; i < headers.length; i++) if (headers[i].indexOf(cands[j]) === 0) return i;
+  for (j = 0; j < cands.length; j++) for (i = 0; i < headers.length; i++) if (headers[i].indexOf(cands[j]) >= 0) return i;
+  return -1;
+}
+
+/* ======================= Login and sessions ======================= */
+
+function sha256_(s, mode) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
+  if (mode === 'b64') return Utilities.base64Encode(bytes);
+  return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+
+function authorities_() {
+  var sh = SpreadsheetApp.openById(SRC.LEAVE).getSheetByName('Authorities');
+  if (!sh) throw new Error('Authorities list not found.');
+  var v = sh.getDataRange().getDisplayValues();
+  var h = v[0].map(normH_);
+  var iR = findH_(h, ['role']), iE = findH_(h, ['email']), iP = findH_(h, ['password', 'pass']), iN = findH_(h, ['name']);
+  var list = [];
+  for (var r = 1; r < v.length; r++) {
+    var email = String(iE >= 0 ? v[r][iE] : '').trim().toLowerCase();
+    if (!email) continue;
+    list.push({
+      email: email,
+      role: String(iR >= 0 ? v[r][iR] : '').trim(),
+      name: String(iN >= 0 ? v[r][iN] : '').trim() || email,
+      password: String(iP >= 0 ? v[r][iP] : '')
+    });
+  }
+  return list;
+}
+
+function roleFlags_(role, email) {
+  var r = String(role || '').toLowerCase();
+  return {
+    isMIS: /\bmis\b/.test(r) || String(email).toLowerCase() === 'mis@vsrgold.com',
+    isManager: r.indexOf('manager') >= 0
+  };
+}
+
+function login_(email, password) {
+  email = String(email || '').trim().toLowerCase();
+  password = String(password || '');
+  if (!email || !password) throw new Error('Enter email and password.');
+  var a = authorities_().filter(function (x) { return x.email === email; })[0];
+  var ok = false;
+  if (a && a.password) {
+    var s = a.password.trim();
+    ok = s === password || s.toLowerCase() === sha256_(password, 'hex') || s === sha256_(password, 'b64');
+  }
+  if (!ok) throw new Error('Invalid credentials. Please try again.');
+  var f = roleFlags_(a.role, a.email);
+  var user = { email: a.email, name: properCase_(a.name), role: a.role, isMIS: f.isMIS, isManager: f.isManager };
+  var token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
+  var exp = Date.now() + SESSION_HOURS * 3600000;
+  appendObj_('Sessions', { 'Token': token, 'Email': user.email, 'Name': user.name, 'Role': user.role, 'Created At': nowStr_(), 'Expires At': String(exp) });
+  CacheService.getScriptCache().put('S_' + token, JSON.stringify({ u: user, exp: exp }), 21600);
+  audit_(user, 'Login', user.email, '', '');
+  ensureTriggers_();
+  return { token: token, user: user };
+}
+
+function auth_(token) {
+  if (!token) throw new Error('AUTH: Please login.');
+  var cache = CacheService.getScriptCache();
+  var c = cache.get('S_' + token);
+  if (c) {
+    var p = JSON.parse(c);
+    if (p.u && p.u.isEmployee) throw new Error('AUTH: Employee login is closed. Please use Admin login.');
+    if (p.exp > Date.now()) return p.u;
+  }
+  var f = findRow_('Sessions', 'Token', token);
+  if (!f) throw new Error('AUTH: Session expired. Please login again.');
+  var exp = Number(f.obj['Expires At']);
+  if (!(exp > Date.now())) throw new Error('AUTH: Session expired. Please login again.');
+  var sessEmail = String(f.obj['Email']).toLowerCase();
+  if (sessEmail.indexOf('emp:') === 0) throw new Error('AUTH: Employee login is closed. Please use Admin login.');
+  var a = authorities_().filter(function (x) { return x.email === String(f.obj['Email']).toLowerCase(); })[0];
+  if (!a) throw new Error('AUTH: Access removed.');
+  var fl = roleFlags_(a.role, a.email);
+  var user = { email: a.email, name: properCase_(a.name), role: a.role, isMIS: fl.isMIS, isManager: fl.isManager };
+  cache.put('S_' + token, JSON.stringify({ u: user, exp: exp }), 21600);
+  return user;
+}
+
+function logout_(token) {
+  CacheService.getScriptCache().remove('S_' + token);
+  var f = findRow_('Sessions', 'Token', token);
+  if (f) updateRow_('Sessions', f.rowNum, { 'Expires At': '0' });
+  return { done: true };
+}
+
+function ensureTriggers_() {
+  var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'dailyGiftMail'; });
+  if (!has) {
+    ScriptApp.newTrigger('dailyGiftMail').timeBased().atHour(23).nearMinute(0).everyDays(1).inTimezone(TZ).create();
+  }
+}
+
+/* ======================= Bootstrap ======================= */
+
+function employees_() {
+  var cache = CacheService.getScriptCache();
+  var c = cache.get('EMPLOYEES');
+  if (c) return JSON.parse(c);
+  var list = [];
+  try {
+    var sh = SpreadsheetApp.openById(SRC.LEAVE).getSheetByName('Leave_Balance');
+    var v = sh.getDataRange().getDisplayValues();
+    var h = v[0].map(normH_);
+    var iN = findH_(h, ['emp name', 'employee name', 'name']);
+    var iS = findH_(h, ['status']);
+    for (var r = 1; r < v.length; r++) {
+      var n = String(iN >= 0 ? v[r][iN] : '').trim();
+      var st = String(iS >= 0 ? v[r][iS] : '').trim().toLowerCase();
+      if (n && st !== 'inactive') list.push(properCase_(n));
+    }
+  } catch (e) { list = []; }
+  if (!list.length) {
     try {
-      const keys = []; for (let i = 0; i < localStorage.length; i++) { const kk = localStorage.key(i); if (kk && kk.indexOf('vsrref_c_') === 0) keys.push([kk, (JSON.parse(localStorage.getItem(kk)) || {}).t || 0]); }
-      keys.sort((a, b) => a[1] - b[1]).slice(0, Math.ceil(keys.length / 2) + 1).forEach(x => localStorage.removeItem(x[0]));
-      put();
-    } catch (e2) { }
+      var sh2 = SpreadsheetApp.openById(SRC.LEAVE).getSheetByName('email');
+      var v2 = sh2.getDataRange().getDisplayValues();
+      var h2 = v2[0].map(normH_);
+      var iN2 = findH_(h2, ['employee name', 'emp name', 'name']);
+      for (var r2 = 1; r2 < v2.length; r2++) {
+        var n2 = String(iN2 >= 0 ? v2[r2][iN2] : '').trim();
+        if (n2 && n2.indexOf('@') < 0) list.push(properCase_(n2));
+      }
+    } catch (e2) { list = []; }
   }
+  list = list.filter(function (x, i, arr) { return arr.indexOf(x) === i; }).sort();
+  if (list.length) cache.put('EMPLOYEES', JSON.stringify(list), 1800);
+  return list;
 }
-function capi(key, action, data, onFresh) {
-  const c = cget(key);
-  const p = api(action, data, true).then(d => { cset(key, d); return d; });
-  if (c != null) {
-    p.then(d => { if (JSON.stringify(d) !== JSON.stringify(c) && onFresh) onFresh(d); }).catch(() => { });
-    return Promise.resolve(c);
+
+function bootstrap_(user) {
+  var c = cfg_();
+  var pm = getPendingMessages_();
+  return {
+    user: user,
+    settings: c,
+    employees: employees_(),
+    pendingMessages: pm.slice(0, 15),
+    pendingMessagesCount: pm.length,
+    dashboard: getDashboard_()
+  };
+}
+
+/* ======================= Customer lookup ======================= */
+
+var LOOKUPS = [
+  {
+    key: 'loyalty', id: SRC.LOYALTY, tab: 'master sheet', mobile: ['phone number'], purchase: true,
+    fields: {
+      name: ['customer full name', 'customer name'], occupation: ['occupation'], organization: ['organization name'],
+      address: ['address'], photo: ['customer photo'], signature: ['customer signature photo'],
+      aadhaar: ['aadhaar no', 'aadhaar number'], aadhaarFront: ['aadhaar card front photo'],
+      aadhaarBack: ['aadhaar card back photo'], pan: ['pan no', 'pan number'], panPhoto: ['pan card photo'],
+      cardType: ['loyalty card type'], cardNo: ['loyalty card number'], issued: ['card issued date'],
+      validation: ['validation status'], employee: ['employee name']
+    }
+  },
+  {
+    key: 'golden', id: SRC.GOLDEN, tab: 'Golden Aura', mobile: ['mobile number'], purchase: true,
+    fields: {
+      planType: ['plan type'], planNo: ['plan number'], amount: ['amount'], name: ['customer name'],
+      careOf: ['c/o'], street: ['street'], area: ['area'], town: ['town'], district: ['district'], pin: ['pin'],
+      aadhaar: ['aadhaar number'], aadhaarPhoto: ['aadhaar card photo'], pan: ['pan number'], panPhoto: ['pan card photo'],
+      nominee: ['nominee name'], photo: ['customer photo'], enrollDate: ['enroll date'], employee: ['employee name']
+    }
+  },
+  {
+    key: 'goldenEmi', id: SRC.GOLDEN, tab: 'Golden_EMI_Tracker', mobile: ['mobile'], purchase: false,
+    fields: { planKey: ['plan key'], emisPaid: ['emis paid'], lastPaid: ['last paid date'], status: ['status'], monthly: ['monthly amount'] }
+  },
+  {
+    key: 'dsr', id: SRC.DSR, tab: 'Main file', mobile: ['mobile number'], purchase: true, max: 20,
+    fields: {
+      billDate: ['bill date'], billNo: ['bill no'], name: ['customer name'], address: ['address'], type: ['type', 'product type'],
+      product: ['product name'], design: ['design'], weight: ['weight'], payment: ['payment status'], employee: ['employee name']
+    }
+  },
+  {
+    key: 'dsrArchive', id: SRC.DSR, tab: 'Archive', mobile: ['mobile number'], purchase: true, max: 20,
+    fields: {
+      billDate: ['bill date'], billNo: ['bill no'], name: ['customer name'], address: ['address'], type: ['type', 'product type'],
+      product: ['product name'], design: ['design'], weight: ['weight'], payment: ['payment status'], employee: ['employee name']
+    }
+  },
+  {
+    key: 'feedback', id: SRC.FEEDBACK, tab: 'Customer Data', mobile: ['phone number'], purchase: false, max: 3,
+    fields: {
+      name: ['customer name'], address: ['address'], dob: ['date of birth'], anniversary: ['date of anniversary'],
+      customerType: ['customer type'], grade: ['customer grade'], salesStatus: ['sales status'], timestamp: ['timestamp']
+    }
+  },
+  {
+    key: 'marketing', id: SRC.MARKETING, tab: 'Form responses 1', mobile: ['mobile number'], purchase: false, max: 3,
+    fields: { name: ['customer name'], address: ['address'], customerType: ['customer type'], timestamp: ['timestamp'] }
   }
-  return p;
-}
+];
 
-function copyText(t) {
-  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(() => toast('Copied', 'ok'));
-  const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
-  try { document.execCommand('copy'); toast('Copied', 'ok'); } catch (e) { toast('Copy failed', 'err'); }
-  ta.remove(); return Promise.resolve();
-}
-
-/* ======================= Navigation ======================= */
-const PAGES = ['home', 'bill', 'ref', 'msg', 'pending', 'gifts', 'reports', 'settings', 'audit'];
-function showPage(p, push) {
-  if (push !== false && S.stack[S.stack.length - 1] !== p) S.stack.push(p);
-  PAGES.forEach(x => $('pg-' + x).classList.toggle('hidden', x !== p));
-  $('fab').classList.toggle('hidden', p === 'home');
-  window.scrollTo(0, 0);
-  const init = { home: renderHome, bill: initBill, ref: initRef, pending: loadPending, gifts: loadGifts, reports: initReports, settings: loadSettings, audit: () => { } }[p];
-  if (init) init();
-}
-function current() { return S.stack[S.stack.length - 1]; }
-function goBack() {
-  if (current() === 'msg' && S.queue.length && S.qi < S.queue.length) {
-    if (!confirm('Message not sent yet. Are you sure? It will stay in Send Messages.')) return;
-    S.queue = []; S.qi = 0;
+function lookupSource_(src, mobile) {
+  var out = [];
+  var ss = SpreadsheetApp.openById(src.id);
+  var sh = ss.getSheetByName(src.tab);
+  if (!sh) return out;
+  var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
+  if (lastRow < 2) return out;
+  var headers = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(normH_);
+  var mc = findH_(headers, src.mobile);
+  if (mc < 0) return out;
+  var cells = sh.getRange(2, mc + 1, lastRow - 1, 1).createTextFinder(mobile).matchEntireCell(false).findAll();
+  var rowsNums = cells.map(function (c) { return c.getRow(); });
+  rowsNums.sort(function (a, b) { return b - a; });
+  var max = src.max || 10;
+  var map = {};
+  Object.keys(src.fields).forEach(function (k) { map[k] = findH_(headers, src.fields[k]); });
+  for (var i = 0; i < rowsNums.length && out.length < max; i++) {
+    var row = sh.getRange(rowsNums[i], 1, 1, lastCol).getDisplayValues()[0];
+    if (normMobile_(row[mc]) !== mobile) continue;
+    var o = {};
+    Object.keys(map).forEach(function (k) { o[k] = map[k] >= 0 ? String(row[map[k]] || '').trim() : ''; });
+    out.push(o);
   }
-  S.stack.pop();
-  let prev = S.stack[S.stack.length - 1] || 'home';
-  if (prev === 'msg') { S.stack.pop(); prev = S.stack[S.stack.length - 1] || 'home'; }
-  showPage(prev, false);
-}
-document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => showPage(b.dataset.go)));
-
-/* Back button (top bar) */
-$('fab').addEventListener('click', goBack);
-
-/* ======================= Login ======================= */
-function forceLogin(msg) {
-  S.token = ''; ls('token', null);
-  $('app').classList.add('hidden'); $('fab').classList.add('hidden'); $('pg-login').classList.remove('hidden');
-  if (msg) { $('lg-err').textContent = msg; $('lg-err').classList.remove('hidden'); }
-}
-async function doLogin() {
-  $('lg-err').classList.add('hidden');
-  try {
-    const d = await api('login', { email: $('lg-email').value.trim(), password: $('lg-pass').value });
-    /* A different person on this browser: remove the previous person's saved data */
-    if (ls('owner') !== d.user.email) { clearAllCache(); ls('boot', null); ls('owner', d.user.email); }
-    S.token = d.token; ls('token', d.token); $('lg-pass').value = '';
-    await startApp(true);
-  } catch (e) { $('lg-err').textContent = e.message; $('lg-err').classList.remove('hidden'); }
-}
-$('lg-btn').addEventListener('click', doLogin);
-function clearAllCache() {
-  try { const del = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('vsrref_c_') === 0) del.push(k); } del.forEach(k => localStorage.removeItem(k)); } catch (e) { }
-}
-$('lg-eye').addEventListener('click', () => {
-  const p = $('lg-pass'), show = p.type === 'password';
-  p.type = show ? 'text' : 'password'; $('lg-eye').textContent = show ? '🙈 Hide' : '👁 Show'; p.focus();
-});
-
-/* Store logo (same as VSR Connect), cached in the browser */
-function applyLogo(url) {
-  if (!url) return;
-  document.body.classList.add('logo-on');
-  document.querySelectorAll('.logo').forEach(el => { el.classList.add('img'); el.innerHTML = '<img src="' + url + '" alt="VSR GOLD">'; });
-}
-/* Logo straight from VSR Connect (Settings > Store Data), the same source the portal login page uses.
-   If that cannot be reached, the referral backend is asked instead. */
-function saveLogo(url) { if (url && url !== ls('logo')) { ls('logo', url); applyLogo(url); } }
-function loadLogo() {
-  applyLogo(ls('logo'));
-  const viaBackend = () => fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'getLogo' }) })
-    .then(r => r.json()).then(j => { if (j.ok && j.data && j.data.dataUrl) saveLogo(j.data.dataUrl); }).catch(() => { });
-  connectReady = loadConnect().then(st => { if (!st || !(st.logoDataUri || st.logoUrl)) viaBackend(); return st; });
-}
-$('lg-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-$('btn-logout').addEventListener('click', async () => { try { await api('logout', {}, true); } catch (e) { } ls('boot', null); $('lg-pass').type = 'password'; $('lg-eye').textContent = '👁 Show'; forceLogin(''); });
-
-async function startApp(showPopups) {
-  const cached = ls('boot');
-  const openApp = () => { $('pg-login').classList.add('hidden'); $('app').classList.remove('hidden'); S.stack = []; showPage('home'); };
-  if (cached) { applyBoot(cached); openApp(); }
-  try {
-    const d = await api('bootstrap', {}, !!cached);
-    ls('boot', d); applyBoot(d);
-    if (!cached) openApp(); else renderHome();
-    if (showPopups) homePopups(d);
-  } catch (e) { if (e.code !== 'AUTH') { toast(e.message, 'err'); if (!cached) forceLogin(e.message); } }
-}
-function applyBoot(d) {
-  S.user = d.user; S.settings = d.settings || {}; S.employees = d.employees || []; S.dash = d.dashboard || {};
-  S.pmCount = d.pendingMessagesCount || 0;
-  $('who').innerHTML = esc(S.user.name) + '<span>' + esc(S.user.role || 'Admin') + '</span>';
-  $('mis-tools').classList.toggle('hidden', !S.user.isMIS);
-  fillCardTypes();
-  if (S.stack.length && current() === 'home') renderHome();
+  return out;
 }
 
-/* ======================= Home ======================= */
-function renderHome() {
-  const d = S.dash || {};
-  const items = [['👥', 'Customers', d.customers, ''], ['🔖', 'Codes Issued', d.codes, ''], ['🟢', 'Active Codes', d.active, 'g'], ['✔️', 'Used Codes', d.used, 'b'],
-    ['⏳', 'Ended Codes', d.ended, 'r'], ['🤝', 'Redeemed', d.referred, 'b'], ['🎯', 'Rewards Due', d.eligible, 'g'], ['🎁', 'Rewards Given', d.issued, 'g'],
-    ['💰', 'Reward Rs', money(d.giftValue), ''], ['📨', 'Messages Due', d.pendingMessages, d.pendingMessages ? 'r' : '']];
-  $('stats').innerHTML = items.map(i => `<div class="stat ${i[3]}"><div class="ic">${i[0]}</div><div style="min-width:0"><div class="n">${esc(i[2] == null ? '–' : i[2])}</div><div class="l" title="${esc(i[1])}">${esc(i[1])}</div></div></div>`).join('');
-  if (S.user) $('hello').textContent = 'Welcome, ' + S.user.name;
-  $('today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
-  setBadge('b-pm', S.pmCount);
-}
-function setBadge(id, n) { $(id).textContent = n; $(id).classList.toggle('hidden', !n); }
-async function refreshHome() {
-  try { const d = await api('bootstrap', {}, true); ls('boot', d); applyBoot(d); if (current() === 'home') renderHome(); } catch (e) { }
-}
-
-/* Popups: Home page only, only when something is pending */
-function popup(html, onClose) {
-  const w = document.createElement('div'); w.className = 'ovl';
-  w.innerHTML = `<div class="pop"><button class="x" title="Close">✕</button>${html}</div>`;
-  $('popwrap').appendChild(w);
-  const close = () => { w.remove(); if (onClose) onClose(); };
-  w.querySelector('.x').addEventListener('click', () => { if (confirm('Close this alert? It will show again at next login while items are pending.')) close(); });
-  return { el: w, close };
-}
-function homePopups(d) {
-  const list = [];
-  if (d.pendingMessagesCount > 0) list.push(() => {
-    const rows = (d.pendingMessages || []).slice(0, 10).map(m => `<tr><td>${esc(m.createdAt)}</td><td>${esc(m.type)}</td><td>${esc(m.name)}</td><td>${esc(m.mobile)}</td></tr>`).join('');
-    const p = popup(`<h3 style="margin-top:0">📨 Pending Messages: ${d.pendingMessagesCount}</h3><div class="tw"><table class="t"><tr><th>Created</th><th>Type</th><th>Customer</th><th>Mobile</th></tr>${rows}</table></div>
-      <div class="actions"><button class="btn pri sm" data-a="open">Open Send Messages</button><button class="btn sm" data-a="later">Later</button></div>`, next);
-    p.el.querySelector('[data-a=open]').onclick = () => { p.el.remove(); showPage('pending'); };
-    p.el.querySelector('[data-a=later]').onclick = () => { p.close(); };
+function lookupExternal_(mobile) {
+  var cache = CacheService.getScriptCache();
+  var ck = 'LK_' + mobile;
+  var c = cache.get(ck);
+  if (c) return JSON.parse(c);
+  var res = { purchaseFound: false, errors: [] };
+  LOOKUPS.forEach(function (src) {
+    try {
+      res[src.key] = lookupSource_(src, mobile);
+      if (src.purchase && res[src.key].length) res.purchaseFound = true;
+    } catch (e) {
+      res[src.key] = [];
+      res.errors.push(src.key);
+    }
   });
-  let i = 0;
-  function next() { if (i < list.length && current() === 'home') list[i++](); }
-  next();
+  var s = JSON.stringify(res);
+  if (s.length < 95000) cache.put(ck, s, 600);
+  return res;
 }
 
-/* ======================= Customer panel ======================= */
-function driveIds(s) {
-  const out = []; String(s || '').replace(/(?:id=|\/d\/)([A-Za-z0-9_-]{15,})/g, (m, id) => { out.push(id); return m; }); return out;
+/* Customer list for fast form filling (kept in the browser).
+   One row per mobile: [mobile, name, address, loyalty card type, loyalty card no, existing (1/0), last purchase dd/MM/yyyy, sales employee]. */
+function readWholeSource_(src) {
+  var out = [];
+  var sh = SpreadsheetApp.openById(src.id).getSheetByName(src.tab);
+  if (!sh || sh.getLastRow() < 2) return out;
+  var v = sh.getDataRange().getDisplayValues();
+  var h = v[0].map(normH_);
+  var mc = findH_(h, src.mobile);
+  if (mc < 0) return out;
+  var want = ['name', 'address', 'street', 'area', 'town', 'district', 'pin', 'cardType', 'cardNo', 'billDate', 'employee'];
+  var map = {};
+  want.forEach(function (k) { if (src.fields[k]) map[k] = findH_(h, src.fields[k]); });
+  for (var r = 1; r < v.length; r++) {
+    var m = normMobile_(v[r][mc]);
+    if (!m) continue;
+    var o = { m: m };
+    Object.keys(map).forEach(function (k) { o[k] = map[k] >= 0 ? String(v[r][map[k]] || '').trim() : ''; });
+    out.push(o);
+  }
+  return out;
 }
-function imgBtns(label, s) {
-  const ids = driveIds(s); if (!ids.length) return '';
-  return ids.map((id, i) => `<button class="btn sm" data-photo="${esc(id)}">${esc(label)}${ids.length > 1 ? ' ' + (i + 1) : ''}</button>`).join(' ');
+
+function customerIndex_() {
+  var idx = {};
+  var get = function (m) { return idx[m] || (idx[m] = { n: '', a: '', ct: '', cn: '', ex: 0, lp: null, e: '', ed: null }); };
+  var cu = tbl_('Customers');
+  cu.rows.forEach(function (r) { var m = r[0]; if (!m) return; var x = get(m); x.n = r[cu.idx['Customer Name']] || ''; x.a = r[cu.idx['Address']] || ''; });
+  var bl = tbl_('Bills');
+  bl.rows.forEach(function (r) { var m = r[bl.idx['Mobile']]; if (!m) return; var x = get(m); x.ex = 1; var d = dmyToDay_(r[bl.idx['Bill Date']]); if (d != null && (x.lp == null || d > x.lp)) x.lp = d; });
+  ['loyalty', 'golden', 'dsr', 'dsrArchive', 'feedback', 'marketing'].forEach(function (key) {
+    var src = LOOKUPS.filter(function (l) { return l.key === key; })[0];
+    var rows = [];
+    try { rows = readWholeSource_(src); } catch (e) { rows = []; }
+    var latest = {};
+    rows.forEach(function (o) {
+      latest[o.m] = o;
+      var x = get(o.m);
+      if (src.purchase) x.ex = 1;
+      if (o.billDate !== undefined) {
+        var d = dmyToDay_(o.billDate); if (d == null) d = isoToDay_(o.billDate);
+        if (d != null && (x.lp == null || d > x.lp)) x.lp = d;
+        if (o.employee && d != null && (x.ed == null || d >= x.ed)) { x.e = o.employee; x.ed = d; }
+      }
+    });
+    Object.keys(latest).forEach(function (m) {
+      var o = latest[m], x = get(m);
+      if (!x.n && o.name) x.n = properCase_(o.name);
+      if (!x.a) {
+        var ad = o.address || [o.street, o.area, o.town, o.district, o.pin].filter(function (y) { return y; }).join(', ');
+        if (ad) x.a = cleanText_(ad, 200);
+      }
+      if (key === 'loyalty') { x.ct = cleanText_(o.cardType, 60); x.cn = normCardNo_(o.cardNo); if (!x.e && o.employee) x.e = properCase_(o.employee); }
+    });
+  });
+  var rows = Object.keys(idx).map(function (m) {
+    var x = idx[m];
+    return [m, x.n, x.a, x.ct, x.cn, x.ex, x.lp == null ? '' : dayToDmy_(x.lp), x.e];
+  });
+  return { at: nowStr_(), rows: rows };
 }
-async function loadPhotoInto(el, id) {
+
+function ownData_(mobile) {
+  var cust = findRow_('Customers', 'Mobile', mobile);
+  var codes = tbl_('Referral_Codes');
+  var today = todayDay_();
+  var myCodes = codes.rows.filter(function (r) { return r[codes.idx['Owner Mobile']] === mobile; }).map(function (r) {
+    var o = obj_(codes, r);
+    return { code: o['Referral Code'], billNo: o['Source Bill No'], billDate: o['Bill Date'], validTill: o['Current Valid Till'], status: liveStatus_(o, today) };
+  }).reverse();
+  var tx = tbl_('Referral_Transactions');
+  var referredTimes = 0, referralsMade = 0;
+  tx.rows.forEach(function (r) {
+    if (r[tx.idx['Referred Mobile']] === mobile) referredTimes++;
+    if (r[tx.idx['Referring Mobile']] === mobile) referralsMade++;
+  });
+  var bills = tbl_('Bills');
+  var myBills = bills.rows.filter(function (r) { return r[bills.idx['Mobile']] === mobile; });
+  var gifts = tbl_('Gift_Issued');
+  var giftsCount = gifts.rows.filter(function (r) { return r[gifts.idx['Referring Mobile']] === mobile; }).length;
+  return {
+    customer: cust ? cust.obj : null,
+    codes: myCodes,
+    referredTimes: referredTimes,
+    referralsMade: referralsMade,
+    billsCount: myBills.length,
+    lastBillDate: myBills.length ? myBills[myBills.length - 1][bills.idx['Bill Date']] : '',
+    giftsCount: giftsCount
+  };
+}
+
+function liveStatus_(codeObj, today) {
+  var st = codeObj['Status'];
+  if (st === 'Active') {
+    var vt = dmyToDay_(codeObj['Current Valid Till']);
+    if (vt != null && today > vt) return 'Ended';
+  }
+  return st;
+}
+
+function lookupCustomer_(user, mobileIn) {
+  var mobile = normMobile_(mobileIn);
+  if (!mobile) throw new Error('Enter a valid 10-digit mobile number.');
+  var ext = lookupExternal_(mobile);
+  var own = ownData_(mobile);
+  var lastPurchase = '';
+  var dsrAll = (ext.dsr || []).concat(ext.dsrArchive || []);
+  var best = null;
+  dsrAll.forEach(function (d) {
+    var n = dmyToDay_(d.billDate) || isoToDay_(d.billDate);
+    if (n != null && (best == null || n > best)) best = n;
+  });
+  if (best != null) lastPurchase = dayToDmy_(best);
+  var ownLast = dmyToDay_(own.lastBillDate);
+  if (ownLast != null && (best == null || ownLast > best)) lastPurchase = own.lastBillDate;
+  var name = '', address = '';
+  if (own.customer) { name = own.customer['Customer Name']; address = own.customer['Address']; }
+  ['loyalty', 'golden', 'dsr', 'dsrArchive', 'feedback', 'marketing'].forEach(function (k) {
+    (ext[k] || []).forEach(function (o) {
+      if (!name && o.name) name = properCase_(o.name);
+      if (!address) {
+        var ad = o.address || [o.street, o.area, o.town, o.district, o.pin].filter(function (x) { return x; }).join(', ');
+        if (ad) address = cleanText_(ad, 200);
+      }
+    });
+  });
+  var existing = ext.purchaseFound || own.billsCount > 0;
+  if ((ext.loyalty.length || ext.golden.length) && user.email) audit_(user, 'View Customer Details', mobile, '', '');
+  return {
+    mobile: mobile, name: name, address: address, existing: existing, lastPurchase: lastPurchase,
+    notOnWhatsapp: own.customer ? own.customer['Not On WhatsApp'] === 'Yes' : false,
+    own: own, ext: ext, card: latestCard_(ext, cfg_())
+  };
+}
+
+/* Latest loyalty card for this mobile (Loyalty sheet rows come newest first).
+   cardType is the matching Infinity Circle card type, or '' when the card type is not in Settings
+   (blocked = true, e.g. Sparkle). cardNo is the card number as digits. */
+function latestCard_(ext, c) {
+  var list = (ext && ext.loyalty) || [];
+  for (var i = 0; i < list.length; i++) {
+    var raw = cleanText_(list[i].cardType, 60);
+    var no = normCardNo_(list[i].cardNo);
+    if (!raw && !no) continue;
+    var t = matchCardType_(raw, c);
+    return { rawType: raw, cardType: t ? t.name : '', cardNo: no, blocked: !!raw && !t };
+  }
+  return { rawType: '', cardType: '', cardNo: '', blocked: false };
+}
+
+function matchCardType_(name, c) {
+  var n = cleanText_(name, 60).toLowerCase();
+  if (!n) return null;
+  return (c.cardTypes || []).filter(function (x) { return x.name.toLowerCase() === n; })[0] || null;
+}
+
+function normCardNo_(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+
+/* Loyalty sheet rows that have this card number (admin check: whose card is it). */
+function lookupCardNo_(cardNoIn) {
+  var no = normCardNo_(cardNoIn);
+  if (no.length !== CARD_NO_DIGITS) return { cardNo: no, rows: [] };
+  var cache = CacheService.getScriptCache();
+  var ck = 'LC_' + no;
+  var hit = cache.get(ck);
+  if (hit) return JSON.parse(hit);
+  var rows = [];
   try {
-    let d = cget('ph_' + id);
-    if (!d) { d = await api('getPhoto', { fileId: id }, true); if (d.dataUrl) cset('ph_' + id, d); }
-    if (d.dataUrl) el.innerHTML = `<img src="${d.dataUrl}" alt="">`;
-    else el.innerHTML = `<a href="${esc(d.url)}" target="_blank">Open Photo</a>`;
-  } catch (e) { el.innerHTML = 'Photo not available'; }
-}
-function tableHtml(headers, rows) {
-  if (!rows.length) return '<div class="note">No records.</div>';
-  return `<div class="tw"><table class="t"><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
-}
-function renderCustomer(boxId, d) {
-  const box = $(boxId);
-  if (!d) { box.innerHTML = '<div class="empty">No details.</div>'; return; }
-  const e = d.ext || {}, own = d.own || {};
-  const photoIds = [].concat(...(e.loyalty || []).map(x => driveIds(x.photo)), ...(e.golden || []).map(x => driveIds(x.photo)));
-  const fb = (e.feedback || [])[0] || {};
-  const ly = (e.loyalty || [])[0];
-  let h = `<div class="cust-top"><div class="photo" id="${boxId}-ph">${photoIds.length ? 'Loading Photo…' : 'No Photo'}</div><div style="flex:1;min-width:220px">
-    <div class="cname">${esc(d.name || 'New Customer')}</div>
-    <div class="chips">${d.existing ? '<span class="tag a">Existing Customer</span>' : '<span class="tag g">New Customer</span>'}
-    ${ly ? '<span class="tag b">💳 ' + esc(ly.cardType + ' ' + ly.cardNo) + '</span>' : ''}${(e.golden || []).length ? '<span class="tag b">🌟 Golden Aura</span>' : ''}
-    ${d.notOnWhatsapp ? '<span class="tag n">Not On WhatsApp</span>' : ''}</div>
-    <div class="kv"><div>Mobile</div><div>${esc(d.mobile)}</div><div>Address</div><div>${esc(d.address || '–')}</div>
-    <div>Last Purchase</div><div>${esc(d.lastPurchase || '–')}</div><div>Date Of Birth</div><div>${esc(fb.dob || '–')}</div>
-    <div>Anniversary</div><div>${esc(fb.anniversary || '–')}</div><div>Customer Grade</div><div>${esc(fb.grade || '–')}</div></div></div></div>
-    <div class="mini"><div><b>${own.billsCount || 0}</b><span>Referral Bills</span></div><div><b>${own.referralsMade || 0}</b><span>Referrals Made</span></div>
-    <div><b>${own.referredTimes || 0}</b><span>Times Referred</span></div><div><b>${own.giftsCount || 0}</b><span>Gifts Received</span></div></div>`;
-  if ((e.loyalty || []).length) {
-    h += '<h3>💳 Loyalty Card</h3>' + tableHtml(['Card', 'Issued', 'Status', 'Occupation', 'Aadhaar No', 'PAN No', 'Photos'],
-      e.loyalty.map(x => [esc(x.cardType + ' ' + x.cardNo), esc(x.issued), esc(x.validation), esc([x.occupation, x.organization].filter(Boolean).join(', ')), esc(x.aadhaar), esc(x.pan),
-        [imgBtns('Photo', x.photo), imgBtns('Signature', x.signature), imgBtns('Aadhaar Front', x.aadhaarFront), imgBtns('Aadhaar Back', x.aadhaarBack), imgBtns('PAN', x.panPhoto)].filter(Boolean).join(' ')]));
-  }
-  if ((e.golden || []).length) {
-    const emi = {}; (e.goldenEmi || []).forEach(x => { emi[x.planKey] = x; });
-    h += '<h3>🌟 Golden Aura</h3>' + tableHtml(['Plan', 'Amount', 'Enroll Date', 'EMIs Paid', 'Status', 'Aadhaar No', 'PAN No', 'Nominee', 'Photos'],
-      e.golden.map(x => { const k = emi[x.planType + '|' + x.planNo] || {}; return [esc(x.planType + ' ' + x.planNo), 'Rs ' + esc(money(x.amount)), esc(x.enrollDate), esc(k.emisPaid || '–'), esc(k.status || '–'), esc(x.aadhaar), esc(x.pan), esc(x.nominee),
-        [imgBtns('Photo', x.photo), imgBtns('Aadhaar', x.aadhaarPhoto), imgBtns('PAN', x.panPhoto)].filter(Boolean).join(' ')]; }));
-  }
-  const dsr = [].concat(e.dsr || [], e.dsrArchive || []).sort((a, b) => (dmyDay(b.billDate) || isoDay(b.billDate) || 0) - (dmyDay(a.billDate) || isoDay(a.billDate) || 0)).slice(0, 20);
-  if (dsr.length) h += '<h3>🛍️ Past Purchases (DSR)</h3>' + tableHtml(['Bill Date', 'Bill No', 'Type', 'Product', 'Design', 'Weight', 'Status', 'Employee'],
-    dsr.map(x => [esc(x.billDate), esc(x.billNo), esc(x.type), esc(x.product), esc(x.design), esc(x.weight), esc(x.payment), esc(x.employee)]));
-  if ((own.codes || []).length) h += '<h3>🔖 Referral Codes</h3>' + tableHtml(['Code', 'Bill No', 'Bill Date', 'Valid Till', 'Status'],
-    own.codes.slice(0, 15).map(c => [`<b>${esc(c.code)}</b>`, esc(c.billNo), esc(c.billDate), esc(c.validTill), statusTag(c.status)]));
-  const mk = (e.marketing || [])[0];
-  if (mk) h += `<h3>📣 Marketing</h3><div class="note">First entered by marketing on ${esc(mk.timestamp)} (${esc(mk.customerType)}).</div>`;
-  h += '<div id="' + boxId + '-img" class="imgs"></div>';
-  box.innerHTML = h;
-  if (photoIds.length) loadPhotoInto($(boxId + '-ph'), photoIds[0]);
-  box.querySelectorAll('[data-photo]').forEach(b => b.addEventListener('click', () => {
-    const holder = document.createElement('div'); holder.textContent = 'Loading…'; $(boxId + '-img').prepend(holder);
-    loadPhotoInto(holder, b.dataset.photo); b.disabled = true;
-  }));
-}
-function statusTag(s) {
-  const cls = { Active: 'g', Eligible: 'g', Issued: 'g', Sent: 'g', Approved: 'g', Used: 'n', Ended: 'r', 'Not Eligible': 'r', Rejected: 'r', 'Pending Approval': 'a', Pending: 'a', Skipped: 'a' }[s] || 'n';
-  return `<span class="tag ${cls}">${esc(s)}</span>`;
+    var sh = SpreadsheetApp.openById(SRC.LOYALTY).getSheetByName('master sheet');
+    var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
+    if (lastRow >= 2) {
+      var h = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(normH_);
+      var iNo = findH_(h, ['loyalty card number']), iT = findH_(h, ['loyalty card type']);
+      var iM = findH_(h, ['phone number']), iN = findH_(h, ['customer full name', 'customer name']);
+      if (iNo >= 0) {
+        var cells = sh.getRange(2, iNo + 1, lastRow - 1, 1).createTextFinder(no).matchEntireCell(false).findAll();
+        cells.slice(0, 20).forEach(function (cell) {
+          var r = sh.getRange(cell.getRow(), 1, 1, lastCol).getDisplayValues()[0];
+          if (normCardNo_(r[iNo]) !== no) return;
+          rows.push({ cardType: iT >= 0 ? cleanText_(r[iT], 60) : '', mobile: iM >= 0 ? normMobile_(r[iM]) : '', name: iN >= 0 ? properCase_(r[iN]) : '' });
+        });
+      }
+    }
+  } catch (e) { rows = []; }
+  var out = { cardNo: no, rows: rows };
+  cache.put(ck, JSON.stringify(out), 600);
+  return out;
 }
 
-/* Auto-fill all known fields as soon as the mobile is found. Admin can still edit them. */
-function autofill(pfx, d, refresh) {
-  const set = (id, val) => { const el = $(id); if (refresh && el.value && !el.dataset.auto) return; if (val) { el.value = val; el.dataset.auto = '1'; } else if (el.dataset.auto) { el.value = ''; delete el.dataset.auto; } };
-  set(pfx + '-name', d.name);
-  set(pfx + '-address', d.address);
-  const card = d.card || {};
-  set(pfx + '-ctype', card.blocked ? '' : card.cardType);
-  set(pfx + '-cno', card.blocked ? '' : card.cardNo);
-  S.cardBlock[pfx] = card.blocked ? card.rawType : '';
-  cardNote(pfx, card.blocked ? 'blocked' : (card.cardType && card.cardNo ? 'found' : (card.rawType || card.cardNo ? 'partial' : 'missing')));
-  const e = d.ext || {};
-  const recs = [].concat(e.dsr || [], e.dsrArchive || []).filter(x => x.employee)
-    .sort((a, b) => (dmyDay(b.billDate) || isoDay(b.billDate) || 0) - (dmyDay(a.billDate) || isoDay(a.billDate) || 0));
-  let emp = recs.length ? recs[0].employee : ((e.loyalty || [])[0] || {}).employee || '';
-  const match = S.employees.find(n => n.toLowerCase() === String(emp).trim().toLowerCase());
-  set(pfx + '-emp', match || '');
+/* A customer whose latest loyalty card is not an Infinity Circle card type (e.g. Sparkle) gets no code. */
+function checkCardAllowed_(mobile, c) {
+  var card = latestCard_(lookupExternal_(mobile), c);
+  if (card.blocked) throw new Error(card.rawType + ' card is not eligible for Infinity Circle referral.');
 }
-function clearAuto(pfx) {
-  [pfx + '-name', pfx + '-address', pfx + '-emp', pfx + '-ctype', pfx + '-cno'].forEach(id => { const el = $(id); if (el.dataset.auto) { el.value = ''; delete el.dataset.auto; } });
-  S.cardBlock[pfx] = '';
-  cardNote(pfx, '');
-}
-['b', 'r'].forEach(p => [p + '-name', p + '-address', p + '-emp', p + '-ctype', p + '-cno'].forEach(id => ['input', 'change'].forEach(ev => $(id).addEventListener(ev, () => { delete $(id).dataset.auto; }))));
 
-/* Infinity Circle code: card type Prefix + 4-digit Loyalty Card No + random letters = 10 characters.
-   Card types and prefixes come from Settings (saved in VSR Connect). */
-const CODE_LENGTH = 10, CARD_NO_DIGITS = 4;
-function cardTypes() { return (S.settings && S.settings.cardTypes) || []; }
-function cardPrefix(name) { const t = cardTypes().find(x => x.name === name); return t ? t.prefix : ''; }
-function fillCardTypes() {
-  ['b-ctype', 'r-ctype'].forEach(id => {
-    const el = $(id), v = el.value;
-    el.innerHTML = '<option value="">Select Card Type</option>' + cardTypes().slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option>${esc(t.name)}</option>`).join('');
-    if (v && cardPrefix(v)) el.value = v;
+function getPhoto_(fileId) {
+  var id = String(fileId || '');
+  if (!/^[A-Za-z0-9_-]{10,}$/.test(id)) throw new Error('Invalid photo.');
+  var cache = CacheService.getScriptCache();
+  var c = cache.get('PH_' + id);
+  if (c) return { dataUrl: c };
+  var f = DriveApp.getFileById(id);
+  var blob = null;
+  try { blob = f.getThumbnail(); } catch (e) { blob = null; }
+  if (!blob || blob.getBytes().length < 200) {
+    if (f.getSize() > 3 * 1024 * 1024) return { dataUrl: '', url: 'https://drive.google.com/file/d/' + id + '/view' };
+    blob = f.getBlob();
+  }
+  var type = blob.getContentType() || 'image/jpeg';
+  var dataUrl = 'data:' + type + ';base64,' + Utilities.base64Encode(blob.getBytes());
+  if (dataUrl.length < 95000) cache.put('PH_' + id, dataUrl, 21600);
+  return { dataUrl: dataUrl };
+}
+
+/* Store logo: the logo saved in VSR Connect > Settings > Store Data. Public, used on the login page. */
+function getLogo_() {
+  var cache = CacheService.getScriptCache();
+  var c = cache.get('IC_LOGO');
+  if (c) return { dataUrl: c };
+  var raw = fetchConnectRaw_();
+  if (!raw) return { dataUrl: '' };
+  var d = String(raw.logoDataUri || raw.logoUrl || '');
+  if (d && d.length < 95000) cache.put('IC_LOGO', d, 21600);
+  return { dataUrl: d };
+}
+
+/* ======================= Bills and codes ======================= */
+
+function checkBill_(billNoIn) {
+  var billNo = normBill_(billNoIn);
+  if (!billNo) return { exists: false };
+  var f = findRow_('Bills', 'Bill No', billNo);
+  if (!f) return { exists: false };
+  return { exists: true, billDate: f.obj['Bill Date'], customer: f.obj['Customer Name'], enteredAt: f.obj['Entered At'], mobile: f.obj['Mobile'] };
+}
+
+/* Referral code: Prefix + 4-digit card no + random letters, always CODE_LENGTH characters, never repeated. */
+function newCode_(prefix, cardNo) {
+  var letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  var fill = CODE_LENGTH - String(prefix).length - String(cardNo).length;
+  if (!prefix || String(cardNo).length !== CARD_NO_DIGITS || fill < 1) throw new Error('Loyalty card type and card number are required.');
+  var t = tbl_('Referral_Codes');
+  var used = {};
+  t.rows.forEach(function (r) { used[r[0]] = true; });
+  for (var tries = 0; tries < 400; tries++) {
+    var s = prefix + cardNo;
+    for (var i = 0; i < fill; i++) s += letters.charAt(Math.floor(Math.random() * letters.length));
+    if (!used[s]) return s;
+  }
+  throw new Error('No new code is left for card ' + cardNo + '. Please check the card number.');
+}
+
+function upsertCustomer_(user, mobile, name, address, existingFlag) {
+  var f = findRow_('Customers', 'Mobile', mobile);
+  if (!f) {
+    appendObj_('Customers', {
+      'Mobile': mobile, 'Customer Name': name, 'Address': address,
+      'Existing Before Referral System': existingFlag ? 'Yes' : 'No', 'Not On WhatsApp': '',
+      'First Entered On': nowStr_(), 'First Entered By': user.name, 'Last Updated On': nowStr_(), 'Last Updated By': user.name
+    });
+    return;
+  }
+  var upd = {};
+  if (name && name !== f.obj['Customer Name']) upd['Customer Name'] = name;
+  if (address && address !== f.obj['Address']) upd['Address'] = address;
+  if (Object.keys(upd).length) {
+    upd['Last Updated On'] = nowStr_();
+    upd['Last Updated By'] = user.name;
+    updateRow_('Customers', f.rowNum, upd);
+  }
+}
+
+/* Bill No (when given) = one of the Bill No Prefixes from Settings, then numbers only, e.g. R1257. */
+function checkBillPrefix_(billNo, c) {
+  var pf = (c && c.billPrefixes) || [];
+  if (!billNo || !pf.length) return;
+  if (!new RegExp('^(' + pf.join('|') + ')\\d+$').test(billNo)) throw new Error('Bill No must start with ' + pf.join(' or ') + ', then numbers (e.g. ' + pf[0] + '1257).');
+}
+
+function validateBillInput_(p, billNoRequired, c) {
+  var mobile = normMobile_(p.mobile);
+  if (!mobile) throw new Error('Enter a valid 10-digit mobile number.');
+  var name = properCase_(p.name);
+  if (!name) throw new Error('Enter customer name.');
+  var address = cleanText_(p.address, 250);
+  var billNo = normBill_(p.billNo);
+  if (!billNo && billNoRequired) throw new Error('Enter bill number.');
+  if (billNo.length > 40) throw new Error('Bill number is too long.');
+  checkBillPrefix_(billNo, c);
+  var day = isoToDay_(p.billDate);
+  if (day == null) throw new Error('Enter a valid bill date.');
+  if (day > todayDay_()) throw new Error('Bill date cannot be a future date.');
+  var employee = cleanText_(p.employee, 80);
+  if (!employee) throw new Error('Select sales employee.');
+  var ct = matchCardType_(p.cardType, c);
+  if (!ct) throw new Error('Select loyalty card type.');
+  var cardNo = String(p.cardNo == null ? '' : p.cardNo).trim();
+  if (!cardNo) throw new Error('Enter loyalty card number.');
+  if (!new RegExp('^\\d{' + CARD_NO_DIGITS + '}$').test(cardNo)) throw new Error('Loyalty Card No must be exactly ' + CARD_NO_DIGITS + ' digits.');
+  return { mobile: mobile, name: name, address: address, billNo: billNo, day: day, billDate: dayToDmy_(day), employee: employee,
+    cardType: ct.name, cardPrefix: ct.prefix, cardNo: cardNo };
+}
+
+function saveOriginalBill_(user, p) {
+  var c = cfg_();
+  var v = validateBillInput_(p, false, c);
+  needValidDays_(c);
+  checkCardAllowed_(v.mobile, c);
+  var ext = lookupExternal_(v.mobile);
+  return withLock_(function () {
+    var dup = v.billNo ? checkBill_(v.billNo) : { exists: false };
+    if (dup.exists) throw new Error('Bill No ' + v.billNo + ' already entered on ' + dup.enteredAt + ' for ' + dup.customer + '. Enter a new bill number.');
+    var ownBills = tbl_('Bills').rows.some(function (r) { return r[2] === v.mobile; });
+    upsertCustomer_(user, v.mobile, v.name, v.address, ext.purchaseFound || ownBills);
+    var code = newCode_(v.cardPrefix, v.cardNo);
+    var validTill = dayToDmy_(v.day + c['Code Valid Days'] - 1);
+    appendObj_('Bills', {
+      'Bill No': v.billNo, 'Bill Date': v.billDate, 'Mobile': v.mobile, 'Customer Name': v.name, 'Bill Type': 'Original',
+      'Total Amount': '', 'Gold Amount': '', 'Diamond Amount': '', 'Silver Amount': '', 'Sales Employee': v.employee,
+      'Code Generated': code, 'Code Used': '', 'Entered By': user.name, 'Entered At': nowStr_(),
+      'Card Type': v.cardType, 'Card No': v.cardNo
+    });
+    appendObj_('Referral_Codes', {
+      'Referral Code': code, 'Owner Mobile': v.mobile, 'Owner Name': v.name, 'Source Bill No': v.billNo, 'Bill Date': v.billDate,
+      'Original Valid Till': validTill, 'Current Valid Till': validTill, 'Status': 'Active', 'Used By Mobile': '', 'Used Bill No': '',
+      'Used On': '', 'Extended Count': '0', 'Created By': user.name, 'Created At': nowStr_(),
+      'Card Type': v.cardType, 'Card No': v.cardNo
+    });
+    var msg = createMessage_('Referral Code', { mobile: v.mobile, name: v.name, code: code, validTill: validTill }, c);
+    audit_(user, 'Save Bill', v.billNo || code, '', 'Code ' + code + ' for ' + v.mobile);
+    return { code: code, validTill: validTill, billNo: v.billNo, messages: [msg] };
   });
 }
-function cardNote(pfx, state) {
-  const box = $(pfx + '-cardnote'); if (!box) return;
-  if (state) box.dataset.state = state;
-  if (state === '') delete box.dataset.state;
-  const st = box.dataset.state || '';
-  const t = $(pfx + '-ctype').value, n = $(pfx + '-cno').value.trim(), px = cardPrefix(t);
-  let h = '';
-  if (st === 'blocked') h += `<div class="warn r">⛔ <b>${esc(S.cardBlock[pfx] || 'This')} card is not eligible for Infinity Circle referral.</b> Referral code cannot be given.</div>`;
-  else if (st === 'missing') h += '<div class="warn a">⚠ Card not found in Loyalty list. Enter Card Type and Card No.</div>';
-  else if (st === 'partial') h += '<div class="warn a">⚠ Loyalty card details are incomplete. Check Card Type and Card No.</div>';
-  if (n && !/^\d{4}$/.test(n)) h += '<div class="warn r">Loyalty Card No must be exactly 4 digits.</div>';
-  else if (px && n) h += `<div class="note" style="margin-bottom:10px">Code will be: <b>${esc(px + n)}</b> + ${CODE_LENGTH - px.length - n.length} unique letters (${CODE_LENGTH} characters)</div>`;
-  if (S.cardOwner[pfx]) h += S.cardOwner[pfx];
-  box.innerHTML = h;
+
+function getCodeInfo_(codeIn) {
+  var code = normCode_(codeIn);
+  if (!code) throw new Error('Enter referral code.');
+  var f = findRow_('Referral_Codes', 'Referral Code', code);
+  if (!f) throw new Error('Referral code ' + code + ' not found.');
+  var o = f.obj;
+  var st = liveStatus_(o, todayDay_());
+  var cust = findRow_('Customers', 'Mobile', o['Owner Mobile']);
+  return {
+    code: code, status: st, ownerMobile: o['Owner Mobile'], ownerName: o['Owner Name'],
+    ownerAddress: cust ? cust.obj['Address'] : '', sourceBillNo: o['Source Bill No'], billDate: o['Bill Date'],
+    validTill: o['Current Valid Till'], usedByMobile: o['Used By Mobile'], usedBillNo: o['Used Bill No'], usedOn: o['Used On']
+  };
 }
-['b', 'r'].forEach(p => ['-ctype', '-cno'].forEach(x => ['input', 'change'].forEach(ev => $(p + x).addEventListener(ev, () => { if (x === '-cno') $(p + x).value = $(p + x).value.replace(/\D/g, '').slice(0, CARD_NO_DIGITS); cardNote(p); }))));
-/* Card No typed: show whose card it is in the Loyalty list (warning only) */
-['b', 'r'].forEach(p => $(p + '-cno').addEventListener('input', debounce(async () => {
-  const n = $(p + '-cno').value.trim(), t = $(p + '-ctype').value, m = normMobile($(p + '-mobile').value);
-  S.cardOwner[p] = ''; cardNote(p);
-  if (!/^\d{4}$/.test(n) || $(p + '-cno').dataset.auto) return;
-  try {
-    const d = await api('lookupCard', { cardNo: n }, true);
-    if ($(p + '-cno').value.trim() !== n) return;
-    const rows = (d.rows || []).filter(r => !t || !r.cardType || r.cardType.toLowerCase() === t.toLowerCase());
-    const other = rows.filter(r => r.mobile && r.mobile !== m);
-    if (other.length) S.cardOwner[p] = `<div class="warn a">⚠ ${esc(t || 'Card')} ${esc(n)} belongs to ${other.map(r => esc(r.name + ' (' + r.mobile + ')')).join(', ')} in the Loyalty list. Please check.</div>`;
-    cardNote(p);
-  } catch (e) { }
-}, 450)));
-function cardCheck(pfx, p) {
-  p.cardType = $(pfx + '-ctype').value; p.cardNo = $(pfx + '-cno').value.trim();
-  if (S.cardBlock[pfx]) { toast(S.cardBlock[pfx] + ' card is not eligible for Infinity Circle referral.', 'err'); return false; }
-  if (!cardPrefix(p.cardType)) { toast('Select loyalty card type.', 'err'); return false; }
-  if (!p.cardNo) { toast('Enter loyalty card number.', 'err'); return false; }
-  if (!/^\d{4}$/.test(p.cardNo)) { toast('Loyalty Card No must be exactly 4 digits.', 'err'); return false; }
+
+/* Eligibility decision (pure, testable) */
+/* No extensions: a purchase after Valid Till is blocked before this is called. */
+function decideEligibility_(amount, c) {
+  var sl = slabFor_(amount, c.slabs);
+  if (!sl) {
+    var low = (c.slabs || [])[0];
+    return { status: 'Not Eligible', reason: low ? 'Below Rs ' + money_(low.from) + ' (no gift slab)' : 'No gift slab', giftValue: '' };
+  }
+  return { status: 'Eligible', reason: '', giftValue: sl.value };
+}
+
+function endedError_(code, validTill) {
+  return new Error('Referral code ' + code + ' validity ended on ' + validTill + '. Codes cannot be extended. Enter this purchase in Generate Referral Code.');
+}
+
+function saveReferredPurchase_(user, p) {
+  var code = normCode_(p.code);
+  if (!code) throw new Error('Enter referral code.');
+  var cfg = cfg_();
+  var v = validateBillInput_(p, false, cfg);
+  needValidDays_(cfg);
+  var gold = num_(p.gold || 0), diamond = num_(p.diamond || 0), silver = num_(p.silver || 0);
+  if (!(gold >= 0) || !(diamond >= 0) || !(silver >= 0)) throw new Error('Enter valid item amounts.');
+  var amount = Math.round((gold + diamond + silver) * 100) / 100;
+  if (!(amount > 0)) throw new Error('Enter purchase amount for at least one item.');
+
+  var pre = findRow_('Referral_Codes', 'Referral Code', code);
+  if (!pre) throw new Error('Referral code ' + code + ' not found.');
+  if (pre.obj['Status'] === 'Used') throw new Error('Referral code ' + code + ' is already used.');
+  if (pre.obj['Owner Mobile'] === v.mobile) throw new Error('Enter a different (new) mobile number. The code owner cannot use their own code.');
+  var srcDay = dmyToDay_(pre.obj['Bill Date']);
+  if (srcDay != null && v.day < srcDay) throw new Error('Purchase date cannot be before the code bill date (' + pre.obj['Bill Date'] + ').');
+  var preTill = dmyToDay_(pre.obj['Current Valid Till']);
+  if (preTill != null && v.day > preTill) throw endedError_(code, pre.obj['Current Valid Till']);
+
+  var ext = lookupExternal_(v.mobile);
+  var ownBills = tbl_('Bills').rows.some(function (r) { return r[2] === v.mobile; });
+  var existing = ext.purchaseFound || ownBills;
+  if (existing) throw new Error('Existing customer (' + v.mobile + '): referral is only for new customers, so no gift. The code stays active. Enter this purchase in Generate Referral Code.');
+
+  return withLock_(function () {
+    var f = findRow_('Referral_Codes', 'Referral Code', code);
+    if (f.obj['Status'] === 'Used') throw new Error('Referral code ' + code + ' is already used.');
+    var dup = v.billNo ? checkBill_(v.billNo) : { exists: false };
+    if (dup.exists) throw new Error('Bill No ' + v.billNo + ' already entered on ' + dup.enteredAt + ' for ' + dup.customer + '. Enter a new bill number.');
+    var c = cfg_();
+    var o = f.obj;
+    var validTillDay = dmyToDay_(o['Current Valid Till']);
+    if (validTillDay != null && v.day > validTillDay) throw endedError_(code, o['Current Valid Till']);
+    var dec = decideEligibility_(amount, c);
+    var now = nowStr_();
+
+    upsertCustomer_(user, v.mobile, v.name, v.address, existing);
+    var newCode = newCode_(v.cardPrefix, v.cardNo);
+    var newValidTill = dayToDmy_(v.day + c['Code Valid Days'] - 1);
+    appendObj_('Bills', {
+      'Bill No': v.billNo, 'Bill Date': v.billDate, 'Mobile': v.mobile, 'Customer Name': v.name, 'Bill Type': 'Referred',
+      'Total Amount': amount, 'Gold Amount': gold, 'Diamond Amount': diamond, 'Silver Amount': silver,
+      'Sales Employee': v.employee, 'Code Generated': newCode, 'Code Used': code, 'Entered By': user.name, 'Entered At': now,
+      'Card Type': v.cardType, 'Card No': v.cardNo
+    });
+    appendObj_('Referral_Codes', {
+      'Referral Code': newCode, 'Owner Mobile': v.mobile, 'Owner Name': v.name, 'Source Bill No': v.billNo, 'Bill Date': v.billDate,
+      'Original Valid Till': newValidTill, 'Current Valid Till': newValidTill, 'Status': 'Active', 'Used By Mobile': '',
+      'Used Bill No': '', 'Used On': '', 'Extended Count': '0', 'Created By': user.name, 'Created At': now,
+      'Card Type': v.cardType, 'Card No': v.cardNo
+    });
+    updateRow_('Referral_Codes', f.rowNum, { 'Status': 'Used', 'Used By Mobile': v.mobile, 'Used Bill No': v.billNo, 'Used On': now });
+
+    var txnId = nextId_('Referral_Transactions', 'RT');
+    appendObj_('Referral_Transactions', {
+      'Txn ID': txnId, 'Referral Code': code, 'Original Bill No': o['Source Bill No'], 'Referring Mobile': o['Owner Mobile'],
+      'Referring Name': o['Owner Name'], 'Referred Mobile': v.mobile, 'Referred Name': v.name, 'Referred Bill No': v.billNo,
+      'Referred Bill Date': v.billDate, 'Purchase Amount': amount, 'Gold Amount': gold, 'Diamond Amount': diamond,
+      'Silver Amount': silver, 'Existing Customer': existing ? 'Yes' : 'No', 'Days After Valid Till': 0,
+      'Gift Status': dec.status, 'Status Reason': dec.reason, 'New Code For Referred': newCode,
+      'Sales Employee': v.employee, 'Entered By': user.name, 'Entered At': now, 'Slab Gift Value': dec.giftValue
+    });
+    audit_(user, 'Save Referral Purchase', txnId, '', code + ' used by ' + v.mobile + ', ' + dec.status);
+
+    var messages = [];
+    if (dec.status === 'Eligible') {
+      messages.push(createGiftEligibleMsg_(o['Owner Mobile'], o['Owner Name'], v.name, v.mobile, code, txnId, c));
+    }
+    messages.push(createMessage_('Referral Code', { mobile: v.mobile, name: v.name, code: newCode, validTill: newValidTill }, c));
+    return {
+      txnId: txnId, giftStatus: dec.status, reason: dec.reason, giftValue: dec.giftValue, newCode: newCode,
+      newValidTill: newValidTill, referringName: o['Owner Name'], messages: messages
+    };
+  });
+}
+
+/* ======================= Messages ======================= */
+
+function footer_(c) {
+  return c['Store Name'] + '\n' + c['Store Address'] + '\nContact: ' + c['Store Contact'];
+}
+
+/* Customer message date: dd/MM/yyyy -> 29 May 2027 */
+function prettyDate_(dmy) {
+  var m = String(dmy || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return String(dmy || '');
+  var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return m[1] + ' ' + months[Number(m[2]) - 1] + ' ' + m[3];
+}
+
+function buildText_(type, d, c) {
+  if (type === 'Referral Code') {
+    return 'Dear ' + d.name + ',\n\nThank you for shopping with ' + c['Store Name'] + '!\n\n' +
+      'Your ' + c['Store Name'] + ' Infinity Circle Referral Code:\n' +
+      '\uD83D\uDD16 Referral Code: *' + d.code + '*\n' +
+      '\uD83D\uDCC5 Valid Upto: *' + prettyDate_(d.validTill) + '*\n\n' +
+      'Share this code with your friends and family. When they shop at ' + c['Store Name'] + ' using your code, you will receive a special Referral Gift.\n\n' +
+      'Your friend must show this code at the store before billing.\n\n' + footer_(c) + '\n\n' + c['Conditions Text'];
+  }
+  if (type === 'Gift Eligible') {
+    return 'Congratulations, ' + d.name + '! 🎉\n\n' +
+      'Your referral was successful. ' + d.referredName + ' (Mobile: XXXXXX' + String(d.referredMobile).slice(-4) + ') has completed a purchase at ' +
+      c['Store Name'] + ' using your Referral Code.\n\n' +
+      '\uD83D\uDD16 Referral Code: *' + d.code + '*\n\n' +
+      'You are now eligible for a ' + c['Store Name'] + ' Referral Gift.\n\n' +
+      'Please visit our store to collect your gift.\nCollection Time: ' + c['Collection Time'] + '\n\n' + footer_(c) + '\n\n' +
+      'Please show this message at the store when you come to collect your gift.\nThank you for trusting ' + c['Store Name'] + '.\n\n' + c['Conditions Text'];
+  }
+  if (type === 'Gift Issued') {
+    return 'Dear ' + d.name + ',\n\nThank you for collecting your ' + c['Store Name'] + ' Referral Gift! 🎁\n\n' +
+      '\uD83D\uDD16 Referral Code: *' + d.code + '*\n' +
+      '\uD83D\uDCC5 Issued On: *' + prettyDate_(String(d.issuedAt || '').split(' ')[0]) + '*\n\n' +
+      'Keep referring your friends and family to ' + c['Store Name'] + ' and enjoy more gifts.\n\n' + footer_(c) + '\n\n' + c['Conditions Text'];
+  }
+  throw new Error('Unknown message type.');
+}
+
+function createMessage_(type, d, c) {
+  var text = buildText_(type, d, c);
+  var id = nextId_('Message_Log', 'MS');
+  appendObj_('Message_Log', {
+    'Msg ID': id, 'Message Type': type, 'Related Code': d.code || '', 'Txn ID': d.txnId || '', 'Mobile': d.mobile,
+    'Customer Name': d.name, 'Message Text': text, 'Status': 'Pending', 'Channel': '', 'Skip Reason': '',
+    'Created At': nowStr_(), 'Action By': '', 'Action At': '', 'Created By': CURRENT_USER_ ? CURRENT_USER_.name : ''
+  });
+  var cust = findRow_('Customers', 'Mobile', d.mobile);
+  return {
+    msgId: id, type: type, mobile: d.mobile, name: d.name, text: text, code: d.code || '', status: 'Pending',
+    createdAt: nowStr_(), notOnWhatsapp: cust ? cust.obj['Not On WhatsApp'] === 'Yes' : false
+  };
+}
+
+function createGiftEligibleMsg_(mobile, name, referredName, referredMobile, code, txnId, c) {
+  return createMessage_('Gift Eligible', { mobile: mobile, name: name, referredName: referredName, referredMobile: referredMobile, code: code, txnId: txnId }, c);
+}
+
+function getPendingMessages_() {
+  var t = tbl_('Message_Log');
+  var cust = tbl_('Customers');
+  var now = {};
+  cust.rows.forEach(function (r) { if (r[cust.idx['Not On WhatsApp']] === 'Yes') now[r[0]] = true; });
+  return t.rows.filter(function (r) { return r[t.idx['Status']] !== 'Sent'; }).map(function (r) {
+    var o = obj_(t, r);
+    return {
+      msgId: o['Msg ID'], type: o['Message Type'], mobile: o['Mobile'], name: o['Customer Name'], text: o['Message Text'],
+      code: o['Related Code'], status: o['Status'], skipReason: o['Skip Reason'], createdAt: o['Created At'], createdBy: o['Created By'], notOnWhatsapp: !!now[o['Mobile']]
+    };
+  });
+}
+
+function markMessage_(user, p) {
+  return withLock_(function () {
+    var f = findRow_('Message_Log', 'Msg ID', p.msgId);
+    if (!f) throw new Error('Message not found.');
+    var cust = findRow_('Customers', 'Mobile', f.obj['Mobile']);
+    if (p.notOnWhatsapp && cust) updateRow_('Customers', cust.rowNum, { 'Not On WhatsApp': 'Yes' });
+    if (p.status === 'Sent') {
+      var ch = cleanText_(p.channel, 40);
+      if (['WhatsApp', 'SMS-Mobile', 'SMS-QR', 'Google Messages'].indexOf(ch) < 0) throw new Error('Invalid channel.');
+      updateRow_('Message_Log', f.rowNum, { 'Status': 'Sent', 'Channel': ch, 'Action By': user.name, 'Action At': nowStr_() });
+      if (ch === 'WhatsApp' && cust && cust.obj['Not On WhatsApp'] === 'Yes') updateRow_('Customers', cust.rowNum, { 'Not On WhatsApp': '' });
+      audit_(user, 'Message Sent', f.obj['Msg ID'], f.obj['Message Type'], ch);
+    } else if (p.status === 'Skipped') {
+      var reason = cleanText_(p.reason, 200);
+      if (!reason) throw new Error('Enter skip reason.');
+      updateRow_('Message_Log', f.rowNum, { 'Status': 'Skipped', 'Skip Reason': reason, 'Action By': user.name, 'Action At': nowStr_() });
+      audit_(user, 'Message Skipped', f.obj['Msg ID'], f.obj['Message Type'], reason);
+    }
+    return { done: true };
+  });
+}
+
+/* ======================= Gifts ======================= */
+
+/* Eligible list for Admins (internal). Sales details are never put in customer messages. */
+function getEligibleGifts_(q) {
+  var t = tbl_('Referral_Transactions');
+  var s = String(q || '').trim().toLowerCase();
+  return t.rows.filter(function (r) { return r[t.idx['Gift Status']] === 'Eligible'; }).map(function (r) {
+    var o = obj_(t, r);
+    return { 'Referral Code': o['Referral Code'], 'Referring Name': o['Referring Name'], 'Referring Mobile': o['Referring Mobile'], 'Referred Name': o['Referred Name'],
+      'Referred Mobile': o['Referred Mobile'], 'Referred Bill No': o['Referred Bill No'], 'Referred Bill Date': o['Referred Bill Date'], 'Purchase Amount': o['Purchase Amount'], 'Slab Gift Value': o['Slab Gift Value'] };
+  }).filter(function (o) {
+    if (!s) return true;
+    return [o['Referral Code'], o['Referring Name'], o['Referring Mobile'], o['Referred Name'], o['Referred Mobile'], o['Referred Bill No']].join(' ').toLowerCase().indexOf(s) >= 0;
+  }).reverse();
+}
+
+function getGiftByCode_(codeIn) {
+  var code = normCode_(codeIn);
+  if (!code) throw new Error('Enter referral code.');
+  var t = tbl_('Referral_Transactions');
+  var rows = t.rows.filter(function (r) { return r[t.idx['Referral Code']] === code; });
+  if (!rows.length) {
+    var c = findRow_('Referral_Codes', 'Referral Code', code);
+    if (!c) throw new Error('Referral code ' + code + ' not found.');
+    throw new Error('No referred purchase yet for code ' + code + '. Gift is not eligible.');
+  }
+  var o = obj_(t, rows[rows.length - 1]);
+  var st = o['Gift Status'];
+  if (st === 'Issued') throw new Error('Gift already issued for code ' + code + ' (' + o['Status Reason'] + ').');
+  if (st !== 'Eligible') throw new Error('Code ' + code + ' is not eligible: ' + (o['Status Reason'] || st) + '.');
+  return o;
+}
+
+function issueGift_(user, p) {
+  var giftName = cleanText_(p.giftName, 120);
+  if (!giftName) throw new Error('Enter gift name.');
+  var qty = num_(p.qty);
+  if (!(qty >= 1) || Math.floor(qty) !== qty) throw new Error('Enter a valid quantity.');
+  var valueIn = num_(p.value);
+  var desc = cleanText_(p.description, 300);
+  return withLock_(function () {
+    var tx = findRow_('Referral_Transactions', 'Txn ID', p.txnId);
+    if (!tx) throw new Error('Referral not found.');
+    /* The gift value comes from the gift slab saved with the referral; older referrals use the value entered. */
+    var slabV = num_(tx.obj['Slab Gift Value']);
+    var value = slabV > 0 ? slabV : valueIn;
+    if (!(value >= 0)) throw new Error('Enter gift value.');
+    if (tx.obj['Gift Status'] === 'Issued') throw new Error('Gift already issued for this referral.');
+    if (tx.obj['Gift Status'] !== 'Eligible') throw new Error('This referral is not eligible for a gift.');
+    var already = tbl_('Gift_Issued').rows.some(function (r) { return r[1] === tx.obj['Txn ID']; });
+    if (already) throw new Error('Gift already issued for this referral.');
+    var c = cfg_();
+    var o = tx.obj;
+    var now = nowStr_();
+    var giftId = nextId_('Gift_Issued', 'GF');
+    appendObj_('Gift_Issued', {
+      'Gift ID': giftId, 'Txn ID': o['Txn ID'], 'Referral Code': o['Referral Code'], 'Referring Name': o['Referring Name'],
+      'Referring Mobile': o['Referring Mobile'], 'Original Bill No': o['Original Bill No'], 'Referred Name': o['Referred Name'],
+      'Referred Mobile': o['Referred Mobile'], 'Referred Bill No': o['Referred Bill No'], 'Referred Purchase Amount': o['Purchase Amount'],
+      'Gift Name': giftName, 'Gift Description': desc, 'Quantity': qty, 'Gift Value': value, 'Issued By': user.name, 'Issued At': now
+    });
+    updateRow_('Referral_Transactions', tx.rowNum, { 'Gift Status': 'Issued', 'Status Reason': 'Issued ' + now });
+    var msg = createMessage_('Gift Issued', { mobile: o['Referring Mobile'], name: o['Referring Name'], code: o['Referral Code'], txnId: o['Txn ID'], issuedAt: now }, c);
+    audit_(user, 'Issue Gift', giftId, '', giftName + ' x' + qty + ' Rs ' + value);
+    return { giftId: giftId, messages: [msg] };
+  });
+}
+
+/* ======================= Dashboard and reports ======================= */
+
+function getDashboard_() {
+  var today = todayDay_();
+  var codes = tbl_('Referral_Codes');
+  var d = { customers: tbl_('Customers').rows.length, codes: codes.rows.length, active: 0, used: 0, ended: 0 };
+  codes.rows.forEach(function (r) {
+    var st = liveStatus_(obj_(codes, r), today);
+    if (st === 'Active') d.active++; else if (st === 'Used') d.used++; else if (st === 'Ended') d.ended++;
+  });
+  var tx = tbl_('Referral_Transactions');
+  d.referred = tx.rows.length;
+  d.existingReferred = 0; d.newReferred = 0; d.eligible = 0; d.issued = 0; d.notEligible = 0;
+  tx.rows.forEach(function (r) {
+    if (r[tx.idx['Existing Customer']] === 'Yes') d.existingReferred++; else d.newReferred++;
+    var gs = r[tx.idx['Gift Status']];
+    if (gs === 'Eligible') d.eligible++;
+    else if (gs === 'Issued') d.issued++;
+    else d.notEligible++;
+  });
+  var gifts = tbl_('Gift_Issued');
+  d.giftValue = gifts.rows.reduce(function (s, r) { return s + (num_(r[gifts.idx['Gift Value']]) || 0); }, 0);
+  var ml = tbl_('Message_Log');
+  d.pendingMessages = ml.rows.filter(function (r) { return r[ml.idx['Status']] !== 'Sent'; }).length;
+  return d;
+}
+
+function inRange_(dateStr, fromDay, toDay) {
+  if (fromDay == null && toDay == null) return true;
+  var n = dmyToDay_(dateStr);
+  if (n == null) return false;
+  if (fromDay != null && n < fromDay) return false;
+  if (toDay != null && n > toDay) return false;
   return true;
 }
 
-function fillEmployees(sel) {
-  const v = $(sel).value;
-  $(sel).innerHTML = '<option value="">Select Employee</option>' + S.employees.slice().sort((a, b) => a.localeCompare(b)).map(n => `<option>${esc(n)}</option>`).join('');
-  if (v) $(sel).value = v;
+function plainReport_(name, dateCol, filterFn, fromDay, toDay, q) {
+  var t = tbl_(name);
+  var s = String(q || '').trim().toLowerCase();
+  var rows = t.rows.filter(function (r) {
+    if (filterFn && !filterFn(obj_(t, r))) return false;
+    if (!inRange_(r[t.idx[dateCol]], fromDay, toDay)) return false;
+    if (s && r.join(' ').toLowerCase().indexOf(s) < 0) return false;
+    return true;
+  }).reverse();
+  return { headers: t.headers, rows: rows };
 }
 
-/* ======================= New Bill ======================= */
-function initBill() {
-  $('b-done').innerHTML = '';
-  fillEmployees('b-emp');
-  if (!$('b-billdate').value) $('b-billdate').value = todayIso();
-  $('b-billdate').max = todayIso();
-}
-const billLookup = debounce(async () => {
-  const m = normMobile($('b-mobile').value);
-  $('b-mstat').innerHTML = '';
-  if (!m) { if ($('b-mobile').value.replace(/\D/g, '').length >= 10) $('b-mstat').innerHTML = '<div class="warn r">Enter a valid 10-digit mobile number.</div>'; return; }
-  if (!cget('lk_' + m)) $('b-cust').innerHTML = '<div class="empty">Loading customer details…</div>';
-  const show = (d, refresh) => {
-    if (normMobile($('b-mobile').value) !== m) return;
-    S.billLookup = d;
-    autofill('b', d, refresh);
-    $('b-mstat').innerHTML = d.existing ? '<div class="warn a">⚠ Existing Customer' + (d.lastPurchase ? ' · Last Purchase: ' + esc(d.lastPurchase) : '') + '</div>' : '<div class="warn g">New Customer</div>';
-    renderCustomer('b-cust', d);
-  };
-  try { show(await capi('lk_' + m, 'lookupCustomer', { mobile: m }, d => show(d, true)), false); }
-  catch (e) { $('b-cust').innerHTML = `<div class="warn r">${esc(e.message)}</div>`; }
-}, 350);
-$('b-mobile').addEventListener('input', () => { S.billLookup = null; if (!normMobile($('b-mobile').value)) clearAuto('b'); billLookup(); });
-
-function billChecker(inputId, warnId, flag) {
-  return debounce(async () => {
-    const b = $(inputId).value.trim();
-    $(warnId).innerHTML = ''; S[flag] = false;
-    if (!b) return;
-    try {
-      const d = await api('checkBill', { billNo: b }, true);
-      if ($(inputId).value.trim() !== b) return;
-      if (d.exists) { S[flag] = true; $(warnId).innerHTML = `<div class="warn r">⛔ Bill No ${esc(b.toUpperCase())} already entered on ${esc(d.enteredAt)} for ${esc(d.customer)}. Enter a new bill number.</div>`; }
-    } catch (e) { }
-  }, 400);
-}
-$('b-billno').addEventListener('input', billChecker('b-billno', 'b-billwarn', 'billDup'));
-
-$('b-save').addEventListener('click', async () => {
-  if (S.billDup) return toast('This bill number is already entered.', 'err');
-  const p = { mobile: $('b-mobile').value, name: $('b-name').value, address: $('b-address').value, employee: $('b-emp').value,
-    billNo: $('b-billno').value, billDate: $('b-billdate').value };
-  if (!normMobile(p.mobile)) return toast('Enter a valid 10-digit mobile number.', 'err');
-  if (!p.name.trim()) return toast('Enter customer name.', 'err');
-  if (!p.employee) return toast('Select sales employee.', 'err');
-  if (!cardCheck('b', p)) return;
-  try {
-    const d = await api('saveOriginalBill', p);
-    ['b-mobile', 'b-name', 'b-address', 'b-billno', 'b-ctype', 'b-cno'].forEach(i => { $(i).value = ''; delete $(i).dataset.auto; });
-    $('b-mstat').innerHTML = ''; $('b-billwarn').innerHTML = ''; S.cardBlock.b = ''; S.cardOwner.b = ''; cardNote('b', '');
-    $('b-cust').innerHTML = '<div class="empty"><span class="e-ic">👤</span>Enter a mobile number to see customer details.</div>';
-    startWizard(d.messages, `<div class="warn g">✅ Bill${d.billNo ? ' ' + esc(d.billNo) : ''} saved. Referral Code <b>${esc(d.code)}</b> · Valid Till ${esc(d.validTill)}</div>`);
-    refreshHome();
-  } catch (e) { toast(e.message, 'err'); }
-});
-
-/* ======================= Referred Purchase ======================= */
-function initRef() {
-  fillEmployees('r-emp');
-  if (!$('r-billdate').value) $('r-billdate').value = todayIso();
-  $('r-billdate').max = todayIso();
-  updatePreview();
-}
-async function checkCode() {
-  const code = $('r-code').value.replace(/\s/g, '').toUpperCase();
-  $('r-code').value = code; S.codeInfo = null; $('r-codeinfo').innerHTML = '';
-  if (!code) return;
-  try {
-    const c = await capi('code_' + code, 'getCodeInfo', { code }, () => { if ($('r-code').value === code) checkCode(); });
-    S.codeInfo = c;
-    let h = `<div class="codecard warn ${c.status === 'Used' ? 'r' : c.status === 'Ended' ? 'a' : 'g'}"><span class="cc">${esc(c.code)}</span> ${statusTag(c.status)}<br>
-      Referring Customer: <b>${esc(c.ownerName)}</b> (${esc(c.ownerMobile)})<br>Bill ${esc(c.sourceBillNo)} · ${esc(c.billDate)} · Valid Till <b>${esc(c.validTill)}</b>`;
-    if (c.status === 'Used') h += `<br>⛔ Already used by ${esc(c.usedByMobile)} on ${esc(c.usedOn)} (Bill ${esc(c.usedBillNo)}).`;
-    if (c.status === 'Ended') h += '<br>⛔ Validity ended. Codes cannot be extended. Only a purchase dated on or before Valid Till can be entered.';
-    $('r-codeinfo').innerHTML = h + '</div>';
-    refMobileCheck(); updatePreview();
-  } catch (e) { $('r-codeinfo').innerHTML = `<div class="warn r">${esc(e.message)}</div>`; }
-}
-$('r-check').addEventListener('click', checkCode);
-$('r-code').addEventListener('keydown', e => { if (e.key === 'Enter') checkCode(); });
-$('r-code').addEventListener('input', debounce(() => { if ($('r-code').value.replace(/\s/g, '').length >= 6) checkCode(); }, 500));
-
-function refMobileCheck() {
-  const m = normMobile($('r-mobile').value);
-  if (!m) return;
-  if (S.codeInfo && S.codeInfo.ownerMobile === m) { $('r-mstat').innerHTML = '<div class="warn r">⛔ Enter a different (new) mobile number. The code owner cannot use their own code.</div>'; return true; }
-  return false;
-}
-const refLookup = debounce(async () => {
-  const m = normMobile($('r-mobile').value);
-  $('r-mstat').innerHTML = '';
-  if (!m) { if ($('r-mobile').value.replace(/\D/g, '').length >= 10) $('r-mstat').innerHTML = '<div class="warn r">Enter a valid 10-digit mobile number.</div>'; return; }
-  if (refMobileCheck()) return;
-  if (!cget('lk_' + m)) $('r-cust').innerHTML = '<div class="empty">Loading customer details…</div>';
-  const show = (d, refresh) => {
-    if (normMobile($('r-mobile').value) !== m) return;
-    S.refLookup = d;
-    autofill('r', d, refresh);
-    if (d.existing) {
-      const parts = []; if (d.lastPurchase) parts.push('Last Purchase: ' + d.lastPurchase);
-      const ly = (d.ext.loyalty || [])[0]; if (ly) parts.push('Loyalty Card: ' + ly.cardType + ' ' + ly.cardNo);
-      $('r-mstat').innerHTML = `<div class="warn r">⛔ <b>Existing Customer – Not Eligible For Referral</b><br>${esc(parts.join(' · '))}<br>
-        Referral is only for new customers. The code stays active for a new customer. Enter this purchase in Issue Code.
-        <div class="actions" style="margin-top:8px"><button class="btn sm pri" id="r-tobill">Go To Issue Code</button></div></div>`;
-      $('r-tobill').onclick = () => { const m = normMobile($('r-mobile').value); showPage('bill'); $('b-mobile').value = m; $('b-mobile').dispatchEvent(new Event('input')); };
-    } else $('r-mstat').innerHTML = '<div class="warn g">✅ New Customer – Eligible For Referral</div>';
-    updatePreview();
-    renderCustomer('r-cust', d);
-  };
-  try { show(await capi('lk_' + m, 'lookupCustomer', { mobile: m }, d => show(d, true)), false);
-  } catch (e) { $('r-cust').innerHTML = `<div class="warn r">${esc(e.message)}</div>`; }
-}, 350);
-$('r-mobile').addEventListener('input', () => { S.refLookup = null; if (!normMobile($('r-mobile').value)) clearAuto('r'); refLookup(); });
-$('r-billno').addEventListener('input', billChecker('r-billno', 'r-billwarn', 'refDup'));
-['r-gold', 'r-diamond', 'r-silver', 'r-billdate'].forEach(i => $(i).addEventListener('input', updatePreview));
-
-function refTotal() { const v = ['r-gold', 'r-diamond', 'r-silver'].map(i => num($(i).value || 0)); return v.some(x => !(x >= 0)) ? NaN : v.reduce((a, b) => a + b, 0); }
-/* Gift slab: the slab with the highest From not above the amount (same rule as the server) */
-function slabFor(amount) {
-  let hit = null;
-  ((S.settings && S.settings.slabs) || []).forEach(sl => { if (amount >= sl.from) hit = sl; });
-  if (hit && hit.to !== null && hit.to !== '' && amount >= Number(hit.to) + 1) return null;
-  return hit;
-}
-function previewDecision(amount, billDay, validDay) {
-  if (billDay > validDay) return ['Cannot Save', 'Bill date is after Valid Till. Codes cannot be extended.', 'r'];
-  const sl = slabFor(amount), low = ((S.settings && S.settings.slabs) || [])[0];
-  if (!sl) return ['Not Eligible', low ? 'Below Rs ' + money(low.from) + ' (no gift slab)' : 'No gift slab', 'r'];
-  return ['Eligible', 'Gift Value Rs ' + money(sl.value), 'g'];
-}
-function updatePreview() {
-  const t = refTotal();
-  $('r-total').value = isFinite(t) ? money(t) : '';
-  $('r-preview').innerHTML = '';
-  if (!S.codeInfo || S.codeInfo.status === 'Used' || !(t > 0) || (S.refLookup && S.refLookup.existing)) return;
-  const bd = isoDay($('r-billdate').value), vd = dmyDay(S.codeInfo.validTill);
-  if (bd == null || vd == null) return;
-  const p = previewDecision(t, bd, vd);
-  $('r-preview').innerHTML = `<div class="warn ${p[2]}">Gift Status On Save: <b>${esc(p[0])}</b> · ${esc(p[1])}</div>`;
+function groupReport_(name, keyCol, dateCol, fromDay, toDay, q, label) {
+  var t = tbl_(name);
+  var g = {};
+  t.rows.forEach(function (r) {
+    if (!inRange_(r[t.idx[dateCol]], fromDay, toDay)) return;
+    var k = r[t.idx[keyCol]] || '(Blank)';
+    if (!g[k]) g[k] = { original: 0, referred: 0, amount: 0 };
+    if (r[t.idx['Bill Type']] === 'Referred') g[k].referred++; else g[k].original++;
+    g[k].amount += num_(r[t.idx['Total Amount']]) || 0;
+  });
+  var s = String(q || '').trim().toLowerCase();
+  var rows = Object.keys(g).sort().filter(function (k) { return !s || k.toLowerCase().indexOf(s) >= 0; }).map(function (k) {
+    return [k, String(g[k].original), String(g[k].referred), String(g[k].original + g[k].referred), money_(g[k].amount)];
+  });
+  return { headers: [label, 'Original Bills', 'Referred Bills', 'Total Bills', 'Total Amount'], rows: rows };
 }
 
-async function saveRef(confirmExisting) {
-  if (!S.codeInfo) return toast('Check the referral code first.', 'err');
-  if (S.codeInfo.status === 'Used') return toast('This referral code is already used.', 'err');
-  if (S.refDup) return toast('This bill number is already entered.', 'err');
-  const p = { code: S.codeInfo.code, mobile: $('r-mobile').value, name: $('r-name').value, address: $('r-address').value, employee: $('r-emp').value,
-    billNo: $('r-billno').value, billDate: $('r-billdate').value, gold: $('r-gold').value || 0, diamond: $('r-diamond').value || 0, silver: $('r-silver').value || 0, confirmExisting: !!confirmExisting };
-  const m = normMobile(p.mobile);
-  if (!m) return toast('Enter a valid 10-digit mobile number.', 'err');
-  if (m === S.codeInfo.ownerMobile) return toast('Enter a different (new) mobile number.', 'err');
-  if (!p.name.trim()) return toast('Enter customer name.', 'err');
-  if (!p.employee) return toast('Select sales employee.', 'err');
-  if (!cardCheck('r', p)) return;
-  if (!(refTotal() > 0)) return toast('Enter purchase amount for at least one item.', 'err');
-  const bdx = isoDay(p.billDate), vdx = dmyDay(S.codeInfo.validTill);
-  if (bdx != null && vdx != null && bdx > vdx) return toast('Code validity ended on ' + S.codeInfo.validTill + '. Codes cannot be extended.', 'err');
-  if (S.refLookup && S.refLookup.existing && normMobile(S.refLookup.mobile) === m) return toast('Existing customer: not eligible for referral. Enter this purchase in Issue Code.', 'err');
-  try {
-    const d = await api('saveReferredPurchase', p);
-    if (d.needConfirm) { if (confirm('Existing customer, continue?')) return saveRef(true); return; }
-    ['r-code', 'r-mobile', 'r-name', 'r-address', 'r-billno', 'r-gold', 'r-diamond', 'r-silver', 'r-total', 'r-ctype', 'r-cno'].forEach(i => { $(i).value = ''; delete $(i).dataset.auto; });
-    S.cardBlock.r = ''; S.cardOwner.r = ''; cardNote('r', '');
-    S.codeInfo = null; ['r-codeinfo', 'r-mstat', 'r-billwarn', 'r-preview'].forEach(i => $(i).innerHTML = '');
-    $('r-cust').innerHTML = '<div class="empty"><span class="e-ic">👤</span>Enter the referred customer\'s mobile number to see details.</div>';
-    const cls = d.giftStatus === 'Eligible' ? 'g' : 'r';
-    let msg = `✅ Purchase saved (${esc(d.txnId)}). Gift Status for ${esc(d.referringName)}: <b>${esc(d.giftStatus)}</b>${d.giftValue ? ' · Gift Value Rs ' + esc(money(d.giftValue)) : ''}${d.reason ? ' · ' + esc(d.reason) : ''}`;
-    msg += `<br>New Referral Code for the referred customer: <b>${esc(d.newCode)}</b> · Valid Till ${esc(d.newValidTill)}`;
-    startWizard(d.messages, `<div class="warn ${cls}">${msg}</div>`);
-    refreshHome();
-  } catch (e) { toast(e.message, 'err'); }
-}
-$('r-save').addEventListener('click', () => saveRef(false));
-
-/* ======================= Message wizard ======================= */
-function startWizard(messages, resultHtml) {
-  S.queue = (messages || []).slice(); S.qi = 0; S.result = resultHtml || '';
-  showPage('msg'); renderStep();
-}
-function waLink(m) { return 'https://wa.me/91' + m.mobile + '?text=' + encodeURIComponent(m.text); }
-/* WhatsApp shows *text* as bold. SMS cannot show bold, so the * marks are removed for SMS. */
-function smsText(t) { return String(t || '').replace(/\*([^*\n]+)\*/g, '$1'); }
-function smsLink(m) { return 'sms:+91' + m.mobile + (isIOS ? '&' : '?') + 'body=' + encodeURIComponent(smsText(m.text)); }
-function previewHtml(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<b class="hl">$1</b>'); }
-function qrSvg(m) {
-  if (typeof qrcode === 'undefined') return '<div class="note">QR not available. Use Copy Number / Copy Message.</div>';
-  try {
-    if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
-    const q = qrcode(0, 'L'); q.addData('SMSTO:+91' + m.mobile + ':' + smsText(m.text), 'Byte'); q.make();
-    return '<div class="qr">' + q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }) + '</div>';
-  } catch (e) { return '<div class="note">QR could not be created. Use Copy Number / Copy Message.</div>'; }
-}
-function renderStep() {
-  $('m-result').innerHTML = S.result || '';
-  const card = $('m-card');
-  if (S.qi >= S.queue.length) {
-    card.innerHTML = `<div style="text-align:center;padding:20px"><div style="font-size:22px;font-weight:700;color:var(--green)">Completed ✅</div>
-      <div class="note" style="margin-top:6px">All messages for this entry are done.</div><div class="actions" style="justify-content:center"><button class="btn pri" id="m-home">Home</button></div></div>`;
-    $('m-home').onclick = () => { S.queue = []; S.stack = []; showPage('home'); refreshHome(); };
-    return;
-  }
-  const m = S.queue[S.qi];
-  const titles = { 'Referral Code': 'Send Referral Code To ' + m.name, 'Gift Eligible': 'Send Gift Eligible Message To ' + m.name, 'Gift Issued': 'Send Gift Issued Message To ' + m.name };
-  const wa = `<button class="btn pri" id="m-wa">💬 WhatsApp</button>`, sms = `<button class="btn pri" id="m-sms">✉️ SMS</button>`;
-  card.innerHTML = `<div class="steps">Step ${S.qi + 1} Of ${S.queue.length}</div>
-    <h3 style="margin-top:0">${esc(titles[m.type] || m.type)}</h3>
-    <div class="note" style="margin-bottom:8px">Mobile: <b>${esc(m.mobile)}</b>${m.notOnWhatsapp ? ' · <span class="tag n">Not On WhatsApp – Use SMS</span>' : ''}</div>
-    <div class="msgbox">${previewHtml(m.text)}</div>
-    <div class="actions">${m.notOnWhatsapp ? sms + wa : wa + sms}<button class="btn sm" id="m-copy">Copy Message</button><button class="btn sm red" id="m-skip">Skip</button></div>
-    <div id="m-area"></div>`;
-  $('m-copy').onclick = () => copyText(m.text);
-  $('m-wa').onclick = () => {
-    window.open(waLink(m), '_blank');
-    $('m-area').innerHTML = `<div class="warn a" style="margin-top:12px"><b>WhatsApp Message Sent?</b>
-      <div class="actions"><button class="btn sm green" id="m-wa-yes">Yes, Sent</button><button class="btn sm red" id="m-wa-no">No – Not On WhatsApp</button></div></div>`;
-    $('m-wa-yes').onclick = () => markSent(m, 'WhatsApp');
-    $('m-wa-no').onclick = async () => {
-      try { await api('markMessage', { msgId: m.msgId, status: 'Pending', notOnWhatsapp: true }, true); } catch (e) { }
-      m.notOnWhatsapp = true; renderStep(); toast('Marked Not On WhatsApp. Please send SMS.', 'inf');
-    };
-  };
-  $('m-sms').onclick = () => {
-    if (isMobileDevice) {
-      window.location.href = smsLink(m);
-      $('m-area').innerHTML = `<div class="warn a" style="margin-top:12px"><b>SMS Sent?</b>
-        <div class="actions"><button class="btn sm green" id="m-s-yes">Yes, Sent</button><button class="btn sm" id="m-s-no">No</button></div></div>`;
-      $('m-s-yes').onclick = () => markSent(m, 'SMS-Mobile');
-      $('m-s-no').onclick = () => { $('m-area').innerHTML = ''; };
-    } else {
-      $('m-area').innerHTML = `<div class="card" style="margin-top:14px;background:#fffdf6;box-shadow:none">
-        <div class="smsgrid">
-          <div><div class="note" style="margin-bottom:6px"><b>Option 1:</b> Scan with the store phone camera. The SMS opens ready to send.</div>${qrSvg(m)}</div>
-          <div style="min-width:240px"><div class="note" style="margin-bottom:6px"><b>Option 2:</b> Google Messages Web</div>
-            <div class="stack">
-              <button class="btn sm" id="m-cn">Copy Number</button><button class="btn sm" id="m-cm">Copy Message</button>
-              <a class="btn sm" href="https://messages.google.com/web/conversations/new" target="_blank" rel="noopener">Open Google Messages</a></div></div>
-        </div>
-        <div class="warn a" style="margin-top:12px"><b>SMS Sent?</b>
-          <div class="actions"><button class="btn sm green" id="m-q-yes">Yes, Sent (QR)</button><button class="btn sm green" id="m-g-yes">Yes, Sent (Google Messages)</button><button class="btn sm" id="m-s-no">No</button></div></div></div>`;
-      $('m-cn').onclick = () => copyText('+91' + m.mobile);
-      $('m-cm').onclick = () => copyText(smsText(m.text));
-      $('m-q-yes').onclick = () => markSent(m, 'SMS-QR');
-      $('m-g-yes').onclick = () => markSent(m, 'Google Messages');
-      $('m-s-no').onclick = () => { $('m-area').innerHTML = ''; };
+function getReport_(p) {
+  var fromDay = p.from ? isoToDay_(p.from) : null;
+  var toDay = p.to ? isoToDay_(p.to) : null;
+  var q = p.q;
+  var today = todayDay_();
+  switch (p.type) {
+    case 'Admin-wise': return groupReport_('Bills', 'Entered By', 'Bill Date', fromDay, toDay, q, 'Admin');
+    case 'Employee-wise': return groupReport_('Bills', 'Sales Employee', 'Bill Date', fromDay, toDay, q, 'Sales Employee');
+    case 'Bill-wise': return plainReport_('Bills', 'Bill Date', null, fromDay, toDay, q);
+    case 'Date-wise': {
+      var b = tbl_('Bills');
+      var g = {};
+      b.rows.forEach(function (r) {
+        var dt = r[b.idx['Bill Date']];
+        if (!inRange_(dt, fromDay, toDay)) return;
+        if (!g[dt]) g[dt] = { o: 0, r: 0, a: 0 };
+        if (r[b.idx['Bill Type']] === 'Referred') g[dt].r++; else g[dt].o++;
+        g[dt].a += num_(r[b.idx['Total Amount']]) || 0;
+      });
+      var keys = Object.keys(g).sort(function (x, y) { return dmyToDay_(y) - dmyToDay_(x); });
+      return { headers: ['Date', 'Original Bills', 'Referred Bills', 'Total Amount'], rows: keys.map(function (k) { return [k, String(g[k].o), String(g[k].r), money_(g[k].a)]; }) };
     }
-  };
-  $('m-skip').onclick = () => {
-    $('m-area').innerHTML = `<div class="warn r" style="margin-top:12px"><b>Skip Reason *</b><div class="f" style="margin:6px 0 0"><input id="m-reason" placeholder="Why can't it be sent now?"></div>
-      <div class="note">The message will stay in Send Messages.</div><div class="actions"><button class="btn sm red" id="m-skip-ok">Skip</button><button class="btn sm" id="m-skip-x">Cancel</button></div></div>`;
-    $('m-skip-x').onclick = () => { $('m-area').innerHTML = ''; };
-    $('m-skip-ok').onclick = async () => {
-      const r = $('m-reason').value.trim(); if (!r) return toast('Enter skip reason.', 'err');
-      try { await api('markMessage', { msgId: m.msgId, status: 'Skipped', reason: r }); S.qi++; renderStep(); } catch (e) { toast(e.message, 'err'); }
-    };
-  };
-}
-async function markSent(m, channel) {
-  try { await api('markMessage', { msgId: m.msgId, status: 'Sent', channel }); toast('Recorded: ' + channel, 'ok'); S.qi++; renderStep(); }
-  catch (e) { toast(e.message, 'err'); }
+    case 'Customer-wise': {
+      var cu = tbl_('Customers'), bl = tbl_('Bills'), tx = tbl_('Referral_Transactions'), gi = tbl_('Gift_Issued');
+      var cnt = {};
+      var inc = function (m, k) { if (!cnt[m]) cnt[m] = { bills: 0, made: 0, referred: 0, gifts: 0 }; cnt[m][k]++; };
+      bl.rows.forEach(function (r) { if (inRange_(r[1], fromDay, toDay)) inc(r[2], 'bills'); });
+      tx.rows.forEach(function (r) { if (inRange_(r[tx.idx['Referred Bill Date']], fromDay, toDay)) { inc(r[tx.idx['Referring Mobile']], 'made'); inc(r[tx.idx['Referred Mobile']], 'referred'); } });
+      gi.rows.forEach(function (r) { if (inRange_(r[gi.idx['Issued At']], fromDay, toDay)) inc(r[gi.idx['Referring Mobile']], 'gifts'); });
+      var s = String(q || '').trim().toLowerCase();
+      var rows = cu.rows.filter(function (r) { return cnt[r[0]]; }).filter(function (r) { return !s || r.join(' ').toLowerCase().indexOf(s) >= 0; })
+        .map(function (r) { var c = cnt[r[0]]; return [r[1], r[0], r[2], r[3], String(c.bills), String(c.made), String(c.referred), String(c.gifts)]; });
+      return { headers: ['Customer Name', 'Mobile', 'Address', 'Existing Before Referral System', 'Bills', 'Referrals Made', 'Times Referred', 'Gifts Received'], rows: rows };
+    }
+    case 'Referral Code-wise': {
+      var r1 = plainReport_('Referral_Codes', 'Bill Date', null, fromDay, toDay, q);
+      var si = SCHEMA.Referral_Codes.indexOf('Status'), ci = SCHEMA.Referral_Codes;
+      r1.rows = r1.rows.map(function (r) { var c = r.slice(); var o = {}; ci.forEach(function (h, i) { o[h] = r[i]; }); c[si] = liveStatus_(o, today); return c; });
+      return r1;
+    }
+    case 'Ended Codes': {
+      var r2 = plainReport_('Referral_Codes', 'Current Valid Till', function (o) { return liveStatus_(o, today) === 'Ended'; }, fromDay, toDay, q);
+      var si2 = SCHEMA.Referral_Codes.indexOf('Status');
+      r2.rows = r2.rows.map(function (r) { var c = r.slice(); c[si2] = 'Ended'; return c; });
+      return r2;
+    }
+    case 'Referral Transactions': return plainReport_('Referral_Transactions', 'Referred Bill Date', null, fromDay, toDay, q);
+    case 'Gift Eligible': return plainReport_('Referral_Transactions', 'Referred Bill Date', function (o) { return o['Gift Status'] === 'Eligible'; }, fromDay, toDay, q);
+    case 'Gift Issued': return plainReport_('Gift_Issued', 'Issued At', null, fromDay, toDay, q);
+    case 'Gift Value': {
+      var gt = tbl_('Gift_Issued');
+      var gv = {};
+      gt.rows.forEach(function (r) {
+        var dt = String(r[gt.idx['Issued At']]).slice(0, 10);
+        if (!inRange_(dt, fromDay, toDay)) return;
+        if (!gv[dt]) gv[dt] = { n: 0, v: 0 };
+        gv[dt].n++;
+        gv[dt].v += num_(r[gt.idx['Gift Value']]) || 0;
+      });
+      var ks = Object.keys(gv).sort(function (x, y) { return dmyToDay_(y) - dmyToDay_(x); });
+      var tn = 0, tv = 0;
+      var rows2 = ks.map(function (k) { tn += gv[k].n; tv += gv[k].v; return [k, String(gv[k].n), money_(gv[k].v)]; });
+      if (rows2.length) rows2.push(['Total', String(tn), money_(tv)]);
+      return { headers: ['Date', 'Gifts Issued', 'Gift Value (Rs)'], rows: rows2 };
+    }
+    case 'Message Log': return plainReport_('Message_Log', 'Created At', null, fromDay, toDay, q);
+    default: throw new Error('Select a report.');
+  }
 }
 
-/* ======================= Pending messages ======================= */
-async function loadPending() {
-  if (!cget('pm')) $('pm-list').innerHTML = '<div class="empty">Loading…</div>';
-  try {
-    const list = await capi('pm', 'getPendingMessages', {}, () => { if (current() === 'pending') loadPending(); });
-    S.pending = list.slice().reverse();
-    if (!S.pending.length) { $('pm-list').innerHTML = '<div class="warn g">No pending messages. ✅</div>'; return; }
-    $('pm-list').innerHTML = tableHtml(['Created', 'By', 'Type', 'Customer', 'Mobile', 'Status', ''], S.pending.map((m, i) => [esc(m.createdAt), esc(m.createdBy || ''), esc(m.type), esc(m.name), esc(m.mobile),
-      statusTag(m.status) + (m.skipReason ? '<div class="note">' + esc(m.skipReason) + '</div>' : ''), `<button class="btn sm pri" data-send="${i}">Send</button>`]));
-    $('pm-list').querySelectorAll('[data-send]').forEach(b => b.onclick = () => startWizard([S.pending[+b.dataset.send]], ''));
-  } catch (e) { $('pm-list').innerHTML = `<div class="warn r">${esc(e.message)}</div>`; }
-}
-$('pm-reload').onclick = loadPending;
-$('pm-all').onclick = () => { if (S.pending && S.pending.length) startWizard(S.pending, ''); };
+/* ======================= Settings and audit ======================= */
 
-/* ======================= Gifts ======================= */
-async function loadGifts(keep) {
-  if (!keep) { $('g-issue').classList.add('hidden'); $('g-code').value = ''; }
-  const q = $('g-q').value.trim(), key = 'gifts_' + q;
-  if (!cget(key)) $('g-list').innerHTML = '<div class="empty">Loading…</div>';
-  try {
-    const rows = await capi(key, 'getEligibleGifts', { q }, () => { if (current() === 'gifts') loadGifts(true); });
-    $('g-list').innerHTML = rows.length ? '<h3>🎯 Eligible Customers (' + rows.length + ')</h3>' + tableHtml(['Code', 'Referring Customer', 'Mobile', 'Referred Customer', 'Referred Mobile', 'Bill', 'Purchase', 'Gift Value'],
-      rows.map(r => [`<b>${esc(r['Referral Code'])}</b>`, esc(r['Referring Name']), esc(r['Referring Mobile']), esc(r['Referred Name']), esc(r['Referred Mobile']),
-        esc(r['Referred Bill No'] + ' · ' + r['Referred Bill Date']), 'Rs ' + esc(money(r['Purchase Amount'])), r['Slab Gift Value'] ? 'Rs ' + esc(money(r['Slab Gift Value'])) : '–']))
-      : '<div class="warn g">No eligible gifts waiting.</div>';
-  } catch (e) { $('g-list').innerHTML = `<div class="warn r">${esc(e.message)}</div>`; }
-}
-$('g-search').onclick = loadGifts;
-$('g-q').addEventListener('keydown', e => { if (e.key === 'Enter') loadGifts(); });
-async function openByCode() {
-  const code = $('g-code').value.replace(/\s/g, '').toUpperCase(); $('g-code').value = code;
-  if (!code) return toast('Enter the referral code from the customer.', 'err');
-  try { const r = await api('getGiftByCode', { code }); openIssue(r); }
-  catch (e) { $('g-issue').classList.remove('hidden'); $('g-issue').innerHTML = `<div class="warn r" style="margin:0">${esc(e.message)}</div>`; }
-}
-$('g-open').onclick = openByCode;
-$('g-code').addEventListener('keydown', e => { if (e.key === 'Enter') openByCode(); });
-function openIssue(r) {
-  const box = $('g-issue');
-  box.innerHTML = `<h3 style="margin-top:0">🎁 Issue Gift – ${esc(r['Referring Name'])} (${esc(r['Referring Mobile'])})</h3>
-    <div class="kv" style="margin-bottom:12px"><div>Referral Code</div><div><b>${esc(r['Referral Code'])}</b></div>
-    <div>Gift Status</div><div>${statusTag('Eligible')}</div><div>Original Bill</div><div>${esc(r['Original Bill No'])}</div>
-    <div>Referred Customer</div><div>${esc(r['Referred Name'])} (${esc(r['Referred Mobile'])})</div>
-    <div>Referred Bill</div><div>${esc(r['Referred Bill No'])} · ${esc(r['Referred Bill Date'])}</div>
-    <div>Purchase</div><div><b>Rs ${esc(money(r['Purchase Amount']))}</b> · Gold ${esc(money(r['Gold Amount']))} · Diamond ${esc(money(r['Diamond Amount']))} · Silver ${esc(money(r['Silver Amount']))}</div>
-    <div>Sales Employee</div><div>${esc(r['Sales Employee'])}</div></div>
-    <div class="warn a">🔒 Internal only. Purchase details are never sent to the customer.</div>
-    <div class="row2"><div class="f"><label>Gift Name *</label><input id="gi-name"></div><div class="f"><label>Quantity *</label><input id="gi-qty" value="1" inputmode="numeric"></div></div>
-    <div class="row2"><div class="f"><label>Gift Value (Rs) *${num(r['Slab Gift Value']) > 0 ? ' · From Gift Slab' : ''}</label><input id="gi-value" inputmode="decimal" ${num(r['Slab Gift Value']) > 0 ? `value="${esc(r['Slab Gift Value'])}" readonly style="background:#f6f1e3;font-weight:600"` : ''}></div><div class="f"><label>Gift Description</label><input id="gi-desc"></div></div>
-    <div class="note">Issued By: ${esc(S.user.name)} · Date And Time are recorded automatically.</div>
-    <div class="actions"><button class="btn pri" id="gi-save">Issue Gift</button><button class="btn" id="gi-cancel">Cancel</button></div>`;
-  box.classList.remove('hidden'); window.scrollTo(0, 0);
-  $('gi-cancel').onclick = () => box.classList.add('hidden');
-  $('gi-save').onclick = async () => {
-    const p = { txnId: r['Txn ID'], giftName: $('gi-name').value, qty: $('gi-qty').value, value: $('gi-value').value, description: $('gi-desc').value };
-    if (!p.giftName.trim()) return toast('Enter gift name.', 'err');
-    if (!(num(p.qty) >= 1)) return toast('Enter a valid quantity.', 'err');
-    if (!(num(p.value) >= 0) || p.value === '') return toast('Enter gift value.', 'err');
-    if (!confirm('Issue "' + p.giftName + '" to ' + r['Referring Name'] + '? This cannot be issued again.')) return;
-    try {
-      const d = await api('issueGift', p);
-      refreshHome();
-      startWizard(d.messages, `<div class="warn g">✅ Gift issued (${esc(d.giftId)}) to ${esc(r['Referring Name'])}.</div>`);
-    } catch (e) { toast(e.message, 'err'); }
+/* Settings page (MIS only): Infinity Circle settings, saved in the VSR Connect "Store Settings" sheet. */
+function getSettingsView_(user) {
+  if (!user.isMIS) throw new Error('Only MIS can open Settings.');
+  var s = connectSettings_(true);
+  var c = cfg_();
+  return {
+    cardTypes: c.cardTypes, slabs: c.slabs.map(function (x) { return { from: x.from, to: x.to === null ? '' : x.to, value: x.value }; }),
+    validDays: c['Code Valid Days'] || '', collectionTime: c['Collection Time'], conditions: c['Conditions Text'],
+    billPrefixes: c.billPrefixes.join(', '),
+    store: { name: c['Store Name'], address: String(s.address || ''), contact: c['Store Contact'] }
   };
 }
 
-/* ======================= Reports ======================= */
-const REPORTS = ['Admin-wise', 'Bill-wise', 'Customer-wise', 'Date-wise', 'Employee-wise', 'Ended Codes', 'Gift Eligible', 'Gift Issued', 'Gift Value', 'Message Log', 'Referral Code-wise', 'Referral Transactions'].sort((a, b) => a.localeCompare(b));
-function initReports() { if (!$('rp-type').options.length) $('rp-type').innerHTML = REPORTS.map(r => `<option>${esc(r)}</option>`).join(''); }
-$('rp-load').onclick = () => loadReport();
-async function loadReport() {
-  const args = { type: $('rp-type').value, from: $('rp-from').value, to: $('rp-to').value, q: $('rp-q').value.trim() }, key = 'rp_' + JSON.stringify(args);
-  if (!cget(key)) loading(true);
-  try {
-    const d = await capi(key, 'getReport', args, () => { if (current() === 'reports' && $('rp-type').value === args.type) loadReport(); });
-    S.report = { name: $('rp-type').value, data: d };
-    $('rp-out').innerHTML = `<div class="note" style="margin-bottom:6px">${d.rows.length} record(s)</div>` + tableHtml(d.headers, d.rows.map(r => r.map(c => esc(c))));
-  } catch (e) { toast(e.message, 'err'); }
-  finally { loading(false); }
-}
-$('rp-exp').onclick = () => {
-  if (!S.report) return toast('Load a report first.', 'err');
-  const d = S.report.data;
-  const csv = [d.headers].concat(d.rows).map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = 'Infinity_Circle_' + S.report.name.replace(/\W+/g, '_') + '_' + todayIso() + '.csv'; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-};
-
-/* ======================= Settings (MIS) ======================= */
-/* Card types, gift slabs, validity and message texts. Saved in VSR Connect's Store Settings sheet. */
-function stCardRow(r) { return `<tr><td><input class="st-name" value="${esc(r.name || '')}" placeholder="Sparkle Plus"></td><td><input class="st-prefix" value="${esc(r.prefix || '')}" placeholder="VSP" maxlength="4" style="text-transform:uppercase"></td><td><button class="btn sm red" data-del>✕</button></td></tr>`; }
-function stSlabRow(r) { return `<tr><td><input class="st-from" inputmode="numeric" value="${esc(r.from == null ? '' : r.from)}" placeholder="25000"></td><td><input class="st-to" inputmode="numeric" value="${esc(r.to == null ? '' : r.to)}" placeholder="And above"></td><td><input class="st-value" inputmode="numeric" value="${esc(r.value == null ? '' : r.value)}" placeholder="250"></td><td><button class="btn sm red" data-del>✕</button></td></tr>`; }
-function renderSettings(d) {
-  $('st-form').innerHTML = `
-    <div class="card"><div class="sec-t">🏪 Store Details</div>
-      <div class="kv"><div>Store Name</div><div>${esc(d.store.name)}</div><div>Address</div><div>${esc(d.store.address)}</div><div>Contact</div><div>${esc(d.store.contact)}</div></div>
-      <div class="note" style="margin-top:8px">Change these in VSR Connect → Settings → Store Data.</div></div>
-    <div class="card"><div class="sec-t">💳 Card Types</div>
-      <div class="note" style="margin-bottom:8px">Only these loyalty cards can get a referral code. Code = Prefix + 4-digit Card No + random letters = ${CODE_LENGTH} characters. Prefix: 2 to 4 letters.</div>
-      <div class="tw"><table class="t" id="st-cards"><tr><th>Card Type</th><th>Prefix</th><th></th></tr>${d.cardTypes.map(stCardRow).join('')}</table></div>
-      <div class="actions"><button class="btn sm" id="st-addcard">+ Add Card Type</button></div></div>
-    <div class="card"><div class="sec-t">🎁 Gift Slabs</div>
-      <div class="note" style="margin-bottom:8px">Gift value by the referred customer's purchase amount. Leave To empty on the highest slab for "and above". Below the lowest slab there is no gift.</div>
-      <div class="tw"><table class="t" id="st-slabs"><tr><th>From (Rs)</th><th>To (Rs)</th><th>Gift Value (Rs)</th><th></th></tr>${d.slabs.map(stSlabRow).join('')}</table></div>
-      <div class="actions"><button class="btn sm" id="st-addslab">+ Add Slab</button></div></div>
-    <div class="card"><div class="sec-t">📅 Validity And Messages</div>
-      <div class="row2"><div class="f"><label>Code Valid Days *</label><input id="st-days" inputmode="numeric" value="${esc(d.validDays)}"></div>
-      <div class="f"><label>Gift Collection Time *</label><input id="st-time" value="${esc(d.collectionTime)}"></div></div>
-      <div class="f"><label>Conditions Text * (end of every customer message)</label><input id="st-cond" value="${esc(d.conditions)}"></div>
-      <div class="actions"><button class="btn pri sm" id="st-save">Save Settings</button></div></div>`;
-  $('st-form').querySelectorAll('[data-del]').forEach(b => b.onclick = () => b.closest('tr').remove());
-  const add = (tbl, html) => { $(tbl).insertAdjacentHTML('beforeend', html); const b = $(tbl).querySelector('tr:last-child [data-del]'); b.onclick = () => b.closest('tr').remove(); };
-  $('st-addcard').onclick = () => add('st-cards', stCardRow({}));
-  $('st-addslab').onclick = () => add('st-slabs', stSlabRow({}));
-  $('st-save').onclick = saveSettings;
-}
-async function loadSettings() {
-  if (!S.user.isMIS) { $('st-form').innerHTML = '<div class="warn r">Only MIS can change settings.</div>'; return; }
-  if (!cget('settings')) $('st-form').innerHTML = '<div class="empty">Loading…</div>';
-  try {
-    const d = await capi('settings', 'getSettings', {}, x => { if (current() === 'settings') renderSettings(x); });
-    renderSettings(d);
-  } catch (e) { $('st-form').innerHTML = `<div class="warn r">${esc(e.message)}</div>`; }
-}
-async function saveSettings() {
-  const cards = [...$('st-cards').querySelectorAll('tr')].filter(tr => tr.querySelector('.st-name'))
-    .map(tr => ({ name: tr.querySelector('.st-name').value.trim(), prefix: tr.querySelector('.st-prefix').value.trim().toUpperCase() })).filter(r => r.name || r.prefix);
-  const slabs = [...$('st-slabs').querySelectorAll('tr')].filter(tr => tr.querySelector('.st-from'))
-    .map(tr => ({ from: tr.querySelector('.st-from').value.trim(), to: tr.querySelector('.st-to').value.trim(), value: tr.querySelector('.st-value').value.trim() }))
-    .filter(r => r.from || r.to || r.value).map(r => ({ from: num(r.from), to: r.to === '' ? '' : num(r.to), value: num(r.value) }));
-  if (!cards.length) return toast('Add at least one Card Type.', 'err');
-  if (cards.some(c => !c.name || !/^[A-Z]{2,4}$/.test(c.prefix))) return toast('Each Card Type needs a name and a 2 to 4 letter Prefix.', 'err');
-  if (!slabs.length) return toast('Add at least one Gift Slab.', 'err');
-  if (slabs.some(r => !(r.from >= 0) || !(r.value > 0) || (r.to !== '' && !(r.to >= r.from)))) return toast('Check the Gift Slabs: From, To and Gift Value.', 'err');
-  const p = { cardTypes: cards, slabs, validDays: $('st-days').value.trim(), collectionTime: $('st-time').value.trim(), conditions: $('st-cond').value.trim() };
-  if (!(num(p.validDays) >= 1)) return toast('Enter Code Valid Days.', 'err');
-  if (!p.collectionTime || !p.conditions) return toast('Enter Collection Time and Conditions Text.', 'err');
-  if (!confirm('Save Infinity Circle settings? New codes and referred purchases will use them.')) return;
-  loading(true);
-  try {
-    const body = { action: 'saveStoreSettings', refCardTypes: JSON.stringify(p.cardTypes), refSlabs: JSON.stringify(p.slabs),
-      refValidDays: p.validDays, refCollectionTime: p.collectionTime, refConditions: p.conditions };
-    const res = await fetch(CONNECT_SETTINGS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(r => r.json());
-    if (!res || !res.ok || !res.settings) throw new Error((res && res.error) || 'Could not save to VSR Connect. Please try again.');
-    S.connect = keepConnect(res.settings); ls('connect', S.connect);
-    const d = await api('saveSettings', {}, true);
-    cset('settings', d); renderSettings(d); toast('Settings saved', 'ok'); refreshHome();
-  } catch (e) { toast(e instanceof TypeError ? 'Network error. Check internet and try again.' : e.message, 'err'); }
-  finally { loading(false); }
+/* The Settings page saves to VSR Connect itself, then calls this with the saved settings (req.connect):
+   the copy here is refreshed and every change is written to the Audit Log. */
+function saveSettings_(user) {
+  if (!user.isMIS) throw new Error('Only MIS can change settings.');
+  if (!CONNECT_CLIENT_) throw new Error('Settings were not received. Please try again.');
+  var props = PropertiesService.getScriptProperties();
+  var before = {};
+  try { before = JSON.parse(props.getProperty('IC_CFG_LAST') || '{}'); } catch (e) { before = {}; }
+  var keep = keepConnect_(CONNECT_CLIENT_);
+  var js = JSON.stringify(keep);
+  CacheService.getScriptCache().put('IC_CFG', js, 300);
+  try { props.setProperty('IC_CFG_LAST', js); } catch (e) { }
+  ['refCardTypes', 'refSlabs', 'refValidDays', 'refCollectionTime', 'refConditions', 'refBillPrefixes'].forEach(function (k) {
+    if (String(before[k] || '') !== keep[k]) audit_(user, 'Settings Change', k, String(before[k] || ''), keep[k]);
+  });
+  return getSettingsView_(user);
 }
 
-/* ======================= Audit (MIS) ======================= */
-$('au-load').onclick = async () => {
-  try {
-    const d = await api('getAudit', { from: $('au-from').value, to: $('au-to').value, q: $('au-q').value.trim() });
-    $('au-out').innerHTML = tableHtml(d.headers, d.rows.map(r => r.map(c => esc(c))));
-  } catch (e) { toast(e.message, 'err'); }
-};
+function getAudit_(user, p) {
+  if (!user.isMIS) throw new Error('Only MIS can view audit.');
+  var r = plainReport_('Audit_Log', 'Timestamp', null, p.from ? isoToDay_(p.from) : null, p.to ? isoToDay_(p.to) : null, p.q);
+  r.rows = r.rows.slice(0, 1000);
+  return r;
+}
 
-/* ======================= Start ======================= */
-(function init() {
-  if (API_URL.indexOf('http') !== 0) { $('pg-login').classList.remove('hidden'); $('lg-err').textContent = 'Backend URL is not set in this file (API_URL).'; $('lg-err').classList.remove('hidden'); return; }
-  loadLogo();
-  S.token = ls('token') || '';
-  if (S.token) startApp(true); else $('pg-login').classList.remove('hidden');
-})();
-</script>
-</body>
-</html>
+/* ======================= Daily 11 PM mail ======================= */
+
+function dailyGiftMail() {
+  var today = todayDmy_();
+  var t = tbl_('Gift_Issued');
+  var rows = t.rows.filter(function (r) { return String(r[t.idx['Issued At']]).indexOf(today) === 0; }).map(function (r) { return obj_(t, r); });
+  if (!rows.length) return;
+  var already = tbl_('Daily_Mail_Log').rows.some(function (r) { return r[0] === today && r[4] === 'Sent'; });
+  if (already) return;
+  var to = authorities_().map(function (a) { return a.email; }).filter(function (e, i, arr) { return e && arr.indexOf(e) === i; });
+  if (!to.length) return;
+  var total = 0;
+  var th = 'style="background:#b8860b;color:#fff;padding:6px 8px;border:1px solid #d9c27a;font-size:12px;text-align:left"';
+  var td = 'style="padding:6px 8px;border:1px solid #e6d9ab;font-size:12px"';
+  var cols = ['Time', 'Referring Customer', 'Mobile', 'Referral Code', 'Referred Customer', 'Purchase Amount', 'Gift Name', 'Description', 'Qty', 'Gift Value', 'Issued By'];
+  var html = '<div style="font-family:Arial,sans-serif;color:#333"><h3 style="color:#8a6d1d;margin:0 0 10px">VSR GOLD – Referral Gifts Issued – ' + today + '</h3>' +
+    '<table style="border-collapse:collapse"><tr>' + cols.map(function (c) { return '<th ' + th + '>' + c + '</th>'; }).join('') + '</tr>';
+  rows.forEach(function (o) {
+    var v = num_(o['Gift Value']) || 0;
+    total += v;
+    var cells = [String(o['Issued At']).slice(11), o['Referring Name'], o['Referring Mobile'], o['Referral Code'], o['Referred Name'],
+      'Rs ' + money_(o['Referred Purchase Amount']), o['Gift Name'], o['Gift Description'], o['Quantity'], 'Rs ' + money_(v), o['Issued By']];
+    html += '<tr>' + cells.map(function (c) { return '<td ' + td + '>' + esc_(c) + '</td>'; }).join('') + '</tr>';
+  });
+  html += '</table><p style="margin-top:12px"><b>Total Gifts:</b> ' + rows.length + ' &nbsp; | &nbsp; <b>Total Gift Value:</b> Rs ' + money_(total) + '</p>' +
+    '<p style="font-size:11px;color:#888">Automatic mail from Infinity Circle (Referral &amp; Rewards).</p></div>';
+  var status = 'Sent';
+  try {
+    MailApp.sendEmail({ to: to.join(','), subject: cfg_()['Store Name'] + ' – Infinity Circle Gifts Issued – ' + today, htmlBody: html });
+  } catch (e) { status = 'Failed: ' + String(e.message || e).slice(0, 150); }
+  appendObj_('Daily_Mail_Log', { 'Date': today, 'Gifts Count': rows.length, 'Total Value': total, 'Recipients': to.join(', '), 'Status': status, 'Sent At': nowStr_() });
+}
+
+function esc_(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* Optional: run once from the editor to create the database and the 11 PM trigger in advance. */
+function setupReferralSystem() {
+  db_();
+  ensureTriggers_();
+  Logger.log('Database: ' + db_().getUrl());
+}
