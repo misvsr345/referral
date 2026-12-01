@@ -413,10 +413,27 @@ function toast(msg, type) { const d = document.createElement('div'); d.className
 let loadCount = 0;
 function loading(on) { loadCount += on ? 1 : -1; if (loadCount < 0) loadCount = 0; $('loader').classList.toggle('hidden', loadCount === 0); }
 
+/* Store details and Infinity Circle settings come from VSR Connect (Store Settings sheet).
+   The page reads them here and sends them with every request, so the backend always has them. */
+const CONNECT_SETTINGS_URL = 'https://script.google.com/macros/s/AKfycbyZR0GpuTCgy2ErrFO4DOyBaN2USByivHUxN1QOeR67mkRM0l_pcmnodBt41KF29Wi0/exec';
+const CONNECT_KEYS = ['storeName', 'address', 'contact', 'website', 'email', 'logoUrl', 'refCardTypes', 'refSlabs', 'refValidDays', 'refCollectionTime', 'refConditions'];
+function keepConnect(st) { const o = {}; CONNECT_KEYS.forEach(k => o[k] = st[k] == null ? '' : String(st[k])); return o; }
+S.connect = ls('connect');
+function loadConnect() {
+  return fetch(CONNECT_SETTINGS_URL + '?action=storeSettings', { cache: 'no-store' }).then(r => r.json()).then(j => {
+    const st = (j && j.ok && j.settings) || null;
+    if (!st) return null;
+    S.connect = keepConnect(st); ls('connect', S.connect);
+    const u = st.logoDataUri || st.logoUrl; if (u) saveLogo(u);
+    return st;
+  }).catch(() => null);
+}
+let connectReady = null;
 async function api(action, data, quiet) {
   if (!quiet) loading(true);
   try {
-    const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: S.token }, data || {})) });
+    if (connectReady) await connectReady;
+    const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: S.token, connect: S.connect || undefined }, data || {})) });
     const j = await r.json();
     if (!j.ok) { const e = new Error(j.error || 'Something went wrong.'); e.code = j.code; throw e; }
     if (MUTATING.indexOf(action) >= 0) clearAfterChange(data);
@@ -531,15 +548,12 @@ function applyLogo(url) {
 }
 /* Logo straight from VSR Connect (Settings > Store Data), the same source the portal login page uses.
    If that cannot be reached, the referral backend is asked instead. */
-const CONNECT_SETTINGS_URL = 'https://script.google.com/macros/s/AKfycbyZR0GpuTCgy2ErrFO4DOyBaN2USByivHUxN1QOeR67mkRM0l_pcmnodBt41KF29Wi0/exec';
 function saveLogo(url) { if (url && url !== ls('logo')) { ls('logo', url); applyLogo(url); } }
 function loadLogo() {
   applyLogo(ls('logo'));
   const viaBackend = () => fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'getLogo' }) })
     .then(r => r.json()).then(j => { if (j.ok && j.data && j.data.dataUrl) saveLogo(j.data.dataUrl); }).catch(() => { });
-  fetch(CONNECT_SETTINGS_URL + '?action=storeSettings', { cache: 'no-store' })
-    .then(r => r.json()).then(j => { const st = (j && j.ok && j.settings) || {}; const u = st.logoDataUri || st.logoUrl; if (u) saveLogo(u); else viaBackend(); })
-    .catch(viaBackend);
+  connectReady = loadConnect().then(st => { if (!st || !(st.logoDataUri || st.logoUrl)) viaBackend(); return st; });
 }
 $('lg-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 $('btn-logout').addEventListener('click', async () => { try { await api('logout', {}, true); } catch (e) { } ls('boot', null); $('lg-pass').type = 'password'; $('lg-eye').textContent = '👁 Show'; forceLogin(''); });
@@ -1154,10 +1168,17 @@ async function saveSettings() {
   if (!(num(p.validDays) >= 1)) return toast('Enter Code Valid Days.', 'err');
   if (!p.collectionTime || !p.conditions) return toast('Enter Collection Time and Conditions Text.', 'err');
   if (!confirm('Save Infinity Circle settings? New codes and referred purchases will use them.')) return;
+  loading(true);
   try {
-    const d = await api('saveSettings', { settings: p });
+    const body = { action: 'saveStoreSettings', refCardTypes: JSON.stringify(p.cardTypes), refSlabs: JSON.stringify(p.slabs),
+      refValidDays: p.validDays, refCollectionTime: p.collectionTime, refConditions: p.conditions };
+    const res = await fetch(CONNECT_SETTINGS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(r => r.json());
+    if (!res || !res.ok || !res.settings) throw new Error((res && res.error) || 'Could not save to VSR Connect. Please try again.');
+    S.connect = keepConnect(res.settings); ls('connect', S.connect);
+    const d = await api('saveSettings', {}, true);
     cset('settings', d); renderSettings(d); toast('Settings saved', 'ok'); refreshHome();
-  } catch (e) { toast(e.message, 'err'); }
+  } catch (e) { toast(e instanceof TypeError ? 'Network error. Check internet and try again.' : e.message, 'err'); }
+  finally { loading(false); }
 }
 
 /* ======================= Audit (MIS) ======================= */
