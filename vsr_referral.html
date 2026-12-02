@@ -642,12 +642,16 @@ function popup(html, onClose) {
   w.innerHTML = `<div class="pop"><button class="x" title="Close">✕</button>${html}</div>`;
   $('popwrap').appendChild(w);
   const close = () => { w.remove(); if (onClose) onClose(); };
-  w.querySelector('.x').addEventListener('click', () => { if (confirm('Close this alert? It will show again at next login while items are pending.')) close(); });
+  w.querySelector('.x').addEventListener('click', () => { if (confirm('Close this alert? It will show again after ' + POPUP_EVERY_HOURS + ' hours while items are pending.')) close(); });
   return { el: w, close };
 }
+/* Pending Messages popup: once every 4 hours (per browser), Home page only. */
+const POPUP_EVERY_HOURS = 4;
+function popupDue() { const t = Number(ls('pmPopAt') || 0); return !t || Date.now() - t >= POPUP_EVERY_HOURS * 3600 * 1000; }
 function homePopups(d) {
   const list = [];
-  if (d.pendingMessagesCount > 0) list.push(() => {
+  if (d.pendingMessagesCount > 0 && popupDue() && !document.querySelector('#popwrap .ovl')) list.push(() => {
+    ls('pmPopAt', Date.now());
     const rows = (d.pendingMessages || []).slice(0, 10).map(m => `<tr><td>${esc(m.createdAt)}</td><td>${esc(m.type)}</td><td>${esc(m.name)}</td><td>${esc(m.mobile)}</td></tr>`).join('');
     const p = popup(`<h3 style="margin-top:0">📨 Pending Messages: ${d.pendingMessagesCount}</h3><div class="tw"><table class="t"><tr><th>Created</th><th>Type</th><th>Customer</th><th>Mobile</th></tr>${rows}</table></div>
       <div class="actions"><button class="btn pri sm" data-a="open">Open Send Messages</button><button class="btn sm" data-a="later">Later</button></div>`, next);
@@ -658,6 +662,11 @@ function homePopups(d) {
   function next() { if (i < list.length && current() === 'home') list[i++](); }
   next();
 }
+/* App left open: check every 10 minutes; when 4 hours have passed and the Home page is open, refresh and show it again. */
+setInterval(async () => {
+  if (!S.user || current() !== 'home' || !popupDue()) return;
+  try { const d = await api('bootstrap', {}, true); ls('boot', d); applyBoot(d); renderHome(); homePopups(d); } catch (e) { }
+}, 10 * 60 * 1000);
 
 /* ======================= Customer panel ======================= */
 function driveIds(s) {
