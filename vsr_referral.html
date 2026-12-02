@@ -109,10 +109,6 @@
   .warn.r{background:var(--red-l);color:#9b2c22;border:1px solid #f4c7c1}
   .warn.a{background:var(--amber-l);color:#7d5300;border:1px solid #f1d9a3}
   .warn.g{background:var(--green-l);color:#17693a;border:1px solid #bfe5cf}
-  .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-  .rgrid .card{margin:0}
-  .rgrid .actions{flex-wrap:wrap;gap:8px;margin-top:10px}
-  .rgrid .rdesc{font-size:12px;color:var(--muted);margin-top:3px}
   .lnk{color:#8a5a00;font-weight:600;text-decoration:underline;cursor:pointer;background:none;border:none;padding:0;font:inherit}
   .lnk:hover{color:var(--maroon)}
   .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
@@ -359,8 +355,14 @@
 
     <!-- Reports -->
     <section id="pg-reports" class="page hidden">
-      <div class="phead"><div><h2>📊 Reports</h2><div class="sub">Choose a report.</div></div></div>
-      <div class="rgrid" id="rp-groups"></div>
+      <div class="phead"><div><h2>📊 Reports</h2><div class="sub">Choose a section.</div></div></div>
+      <div class="tiles" id="rp-groups"></div>
+    </section>
+
+    <!-- Reports of one section -->
+    <section id="pg-rgroup" class="page hidden">
+      <div class="phead"><div><h2 id="rg-title">📊 Reports</h2><div class="sub" id="rg-sub">Choose a report.</div></div></div>
+      <div class="tiles" id="rg-items"></div>
     </section>
 
     <!-- One report -->
@@ -530,7 +532,7 @@ function copyText(t) {
 }
 
 /* ======================= Navigation ======================= */
-const PAGES = ['home', 'bill', 'ref', 'msg', 'pending', 'gifts', 'reports', 'rview', 'drill', 'hist', 'exch', 'settings', 'audit'];
+const PAGES = ['home', 'bill', 'ref', 'msg', 'pending', 'gifts', 'reports', 'rgroup', 'rview', 'drill', 'hist', 'exch', 'settings', 'audit'];
 function showPage(p, push) {
   if (push !== false && S.stack[S.stack.length - 1] !== p) S.stack.push(p);
   PAGES.forEach(x => $('pg-' + x).classList.toggle('hidden', x !== p));
@@ -1246,17 +1248,25 @@ function openIssue(r) {
 
 /* ======================= Reports ======================= */
 /* Reports in groups: each button opens its own report page. */
+/* Reports: 4 section tiles; a section opens its own page with one tile per report. */
 const REPORT_GROUPS = [
-  { title: '🧾 Customer', items: [['Customer History', 'One customer: codes, visits, referrals, gifts, messages'], ['Customer-wise', 'All customers with counts']] },
-  { title: '🔖 Referral Codes', items: [['Referral Code-wise', 'All codes with status'], ['Ended Codes', 'Codes whose validity ended'], ['Referral Transactions', 'Every redeemed referral purchase']] },
-  { title: '🎁 Gifts', items: [['Gift Eligible', 'Gifts waiting to be given'], ['Gift Issued', 'Gifts given'], ['Gift Value', 'Gifts and value per day']] },
-  { title: '📊 Sales And Admin', items: [['Admin-wise', 'Bills and codes per admin (click counts)'], ['Bill-wise', 'All bills'], ['Date-wise', 'Bills and amount per day']] }
+  { icon: '🧾', title: 'Customer', tag: 'Customer details and history', items: [['🔍', 'Customer History', 'One customer: codes, visits, gifts'], ['👥', 'Customer-wise', 'All customers with counts']] },
+  { icon: '🔖', title: 'Referral Codes', tag: 'Codes issued, ended and redeemed', items: [['🔖', 'Referral Code-wise', 'All codes with status'], ['⏳', 'Ended Codes', 'Codes whose validity ended'], ['🤝', 'Referral Transactions', 'Every redeemed referral purchase']] },
+  { icon: '🎁', title: 'Gifts', tag: 'Gifts due, given and value', items: [['🎯', 'Gift Eligible', 'Gifts waiting to be given'], ['🎁', 'Gift Issued', 'Gifts given'], ['💰', 'Gift Value', 'Gifts and value per day']] },
+  { icon: '📊', title: 'Sales And Admin', tag: 'Bills by admin and date', items: [['🧑‍💼', 'Admin-wise', 'Bills and codes per admin'], ['🧾', 'Bill-wise', 'All bills'], ['📅', 'Date-wise', 'Bills and amount per day']] }
 ];
+const tileHtml = (ic, t, sub, attr) => `<button class="tile" ${attr}><span class="ti">${ic}</span><span style="min-width:0"><div class="tt">${esc(t)}</div><div class="ts2">${esc(sub)}</div></span></button>`;
 function initReports() {
-  $('rp-groups').innerHTML = REPORT_GROUPS.map(g => `<div class="card"><div class="sec-t">${esc(g.title)}</div>
-    ${g.items.map(i => `<div class="rdesc">• <b>${esc(i[0])}</b> – ${esc(i[1])}</div>`).join('')}
-    <div class="actions">${g.items.map(i => `<button class="btn sm pri" data-rp="${esc(i[0])}">${esc(i[0])}</button>`).join('')}</div></div>`).join('');
-  $('rp-groups').querySelectorAll('[data-rp]').forEach(b => b.onclick = () => openReport(b.dataset.rp));
+  $('rp-groups').innerHTML = REPORT_GROUPS.map((g, i) => tileHtml(g.icon, g.title, g.tag, `data-rg="${i}"`)).join('');
+  $('rp-groups').querySelectorAll('[data-rg]').forEach(b => b.onclick = () => openGroup(+b.dataset.rg));
+}
+function openGroup(i) {
+  const g = REPORT_GROUPS[i];
+  $('rg-title').textContent = g.icon + ' ' + g.title;
+  $('rg-sub').textContent = g.tag;
+  $('rg-items').innerHTML = g.items.map(x => tileHtml(x[0], x[1], x[2], `data-rp="${esc(x[1])}"`)).join('');
+  $('rg-items').querySelectorAll('[data-rp]').forEach(b => b.onclick = () => openReport(b.dataset.rp));
+  showPage('rgroup');
 }
 function openReport(name) {
   const hist = name === 'Customer History';
@@ -1264,8 +1274,9 @@ function openReport(name) {
   $('rp-type').value = name;
   $('rp-out').innerHTML = '';
   $('rv-title').textContent = (hist ? '🧾 ' : '📊 ') + name;
-  const g = REPORT_GROUPS.flatMap(x => x.items).find(i => i[0] === name);
-  $('rv-sub').textContent = g ? g[1] : '';
+  const g = REPORT_GROUPS.flatMap(x => x.items).find(i => i[1] === name);
+  $('rv-title').textContent = (g ? g[0] : '📊') + ' ' + name;
+  $('rv-sub').textContent = g ? g[2] : '';
   document.querySelectorAll('#pg-rview .rv-date').forEach(e => e.classList.toggle('hidden', hist));
   $('rp-q').placeholder = hist ? 'Name, mobile, 4-digit loyalty card no or referral code' : '';
   $('rp-load').textContent = hist ? 'Open' : 'Load';
